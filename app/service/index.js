@@ -10,7 +10,7 @@ var Web = require('./web').Web;
 var Ads = require('./ads').Ads;
 
 var PORT = 8391;
-var VERSION = '1.3.5';
+var VERSION = '1.3.6';
 var server = null;
 
 // home.json, made by whoever builds the app: { "ads": { "host": "192.168.1.10", "port": 8112 } }
@@ -83,7 +83,7 @@ function start(options) {
         },
         ads: function (b) { return ads.find(Number(b.channel), Number(b.start), String(b.group), String(b.epg)); },
         day: function (b) { return platform.day(b.epg, Number(b.from), Number(b.to)).then(function (l) { return { programs: l }; }); },
-        note: function (b) { return ads.note(String(b.text)).then(function () { return {}; }); },
+        note: function (b) { return ads.note([].concat(b.lines || [])); },
         extend: function (b) { return platform.extend(String(b.id), Number(b.ms)); },
         expire: function (b) { return platform.expire(String(b.id), typeof b.place === 'number' ? Math.round(b.place) : -1); }
     };

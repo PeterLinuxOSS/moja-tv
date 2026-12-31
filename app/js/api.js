@@ -2,12 +2,16 @@
 (function () {
     var base = location.protocol === 'file:' || !/^(localhost|127\.0\.0\.1)$/.test(location.hostname) ? 'http://127.0.0.1:8391' : '';
 
+    window.onApiFail = null; // (name, error, milliseconds), for the log
+
     window.api = function (name, body) {
+        var asked = Date.now();
         return new Promise(function (resolve, reject) {
             var x = new XMLHttpRequest();
             function fail(code, message) {
                 var e = new Error(message || code);
                 e.code = code;
+                if (onApiFail && name !== 'note' && name !== 'ping') onApiFail(name, e, Date.now() - asked);
                 reject(e);
             }
             x.open('POST', base + '/api/' + name);

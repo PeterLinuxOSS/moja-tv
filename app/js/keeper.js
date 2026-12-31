@@ -31,7 +31,8 @@
         this.player.onProblem = function (why) { self.problem(why); };
         this.player.onEnded = function () { self.ended(); };
         this.player.onBuffering = function () { self.gather(); };
-        this.note = options.note || function () {}; // what went wrong, for finding out why
+        this.note = options.note || function () {}; // (text, problem), for finding out what went wrong
+        this.player.onNote = this.note;
         this.waits = []; // when the picture had to wait for data
         this.anyUntil = 0; // until then the player may take a poorer picture
     }
@@ -108,6 +109,7 @@
         var self = this;
         var run = this.run;
         this.playing = false;
+        this.waiting = { what: 'picture', from: this.now() };
         // Covers a request that never comes back as well.
         this.timer('watch', function () { self.problem('start'); }, START_LIMIT);
         // One second in: a programme starts where the one before it ends.
@@ -156,6 +158,7 @@
             this.since = this.now();
             this.begun = this.begun || this.since; // of this programme, not of a stream opened again
             this.state('playing');
+            this.note(this.waiting.what + ' in ' + (this.now() - this.waiting.from) + ' ms' + (this.attempt ? ', try ' + this.attempt : ''));
         }
         if (this.gathering) {
             this.note('gathered ' + (this.now() - this.gathering) + ' ms');
@@ -198,7 +201,7 @@
         if (why === 'stall') this.weak();
         if (!this.channel || this.paused || this.timers.retry) return;
         var self = this;
-        this.note(why + (this.playing ? ' after ' + Math.round((this.now() - this.since) / 1000) + ' s of picture' : ' without a picture') + (this.gathering ? ', gathering' : '') + ', try ' + (this.attempt + 1));
+        this.note(why + (this.playing ? ' after ' + Math.round((this.now() - this.since) / 1000) + ' s of picture' : ' without a picture') + (this.gathering ? ', gathering' : '') + ', try ' + (this.attempt + 1), true);
         if (why === 'BADLOGIN' || why === 'SIGNEDOUT') {
             this.leave();
             this.state('signin', why);
@@ -299,6 +302,7 @@
         this.cancel(this.timers.release);
         this.paused = false;
         this.playing = false;
+        this.waiting = { what: 'jump', from: this.now() };
         this.timer('watch', function () { self.problem('start'); }, this.player.patient ? PATIENCE : START_LIMIT);
         this.player.seek(to.at - this.archive.start);
     };
@@ -332,6 +336,7 @@
         this.cancel(this.timers.release);
         this.paused = false;
         this.playing = false;
+        this.waiting = { what: 'resumed', from: this.now() };
         this.state('opening');
         this.timer('watch', function () { self.problem('start'); }, this.player.patient ? PATIENCE : START_LIMIT);
         this.player.resume();

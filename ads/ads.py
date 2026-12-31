@@ -486,7 +486,7 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_POST(self):
         size = int(self.headers.get('Content-Length') or 0)
-        if self.path not in ('/ads', '/learn', '/note') or not 0 < size < 10000:
+        if self.path not in ('/ads', '/learn', '/note') or not 0 < size < 30000:
             return self.answer(404, {})
         # A web page can send neither: it would have to ask first, or to come under a name of its own.
         if self.headers.get_content_type() != 'application/json' or NAMES and self.headers.get('Host', '').rsplit(':', 1)[0] not in NAMES:
@@ -497,7 +497,8 @@ class Handler(BaseHTTPRequestHandler):
         try:
             b = json.loads(self.rfile.read(size))
             if self.path == '/note':
-                print('note:', re.sub(r'[^\w .,:+-]', '_', str(b['text']))[:200], flush=True)
+                for l in (b['lines'] if isinstance(b.get('lines'), list) else [b['text']])[:41]:
+                    print('note:', re.sub(r'[^\w .,:+()/-]', '_', str(l))[:300], flush=True)
                 return self.answer(200, {})
             name = re.sub(r'[^0-9A-Za-z-]', '_', str(b['id']))[:80]
             what = name, str(b.get('group', ''))[:20], int(b.get('at') or name.split('-')[-1]), str(b['url'])

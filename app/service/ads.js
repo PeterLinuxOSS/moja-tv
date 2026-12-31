@@ -31,8 +31,10 @@ Ads.prototype.item = function (channel, start) {
     return this.items[name] = this.items[name] || { name: name, channel: channel, step: 0, tried: [] };
 };
 
-Ads.prototype.note = function (text) {
-    return this.address ? this.ask('/note', { text: text.slice(0, 200) }) : Promise.resolve();
+// Lines for the log at home. Without that computer there is no log at all.
+Ads.prototype.note = function (lines) {
+    if (!this.address) return Promise.resolve({ off: true });
+    return this.ask('/note', { lines: lines.slice(0, 40).map(function (l) { return String(l).slice(0, 300); }) });
 };
 
 Ads.prototype.ask = function (path, body) {

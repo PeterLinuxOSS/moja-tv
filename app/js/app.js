@@ -18,6 +18,8 @@
     }
 
     var KEY = { LEFT: 37, UP: 38, RIGHT: 39, DOWN: 40, OK: 13, BACK: 10009, ESC: 27, UP_CH: 427, DOWN_CH: 428, PGUP: 33, PGDN: 34, RED: 403, GREEN: 404, YELLOW: 405, REWIND: 412, FORWARD: 417, INFO: 457, PLAYPAUSE: 10252, PLAY: 415, PAUSE: 19, STOP: 413, F2: 113, F3: 114, F4: 115 };
+    var KEY_NAMES = {};
+    Object.keys(KEY).forEach(function (name) { KEY_NAMES[KEY[name]] = name; });
     var ROW = 120;
 
     var channels = [];
@@ -50,17 +52,38 @@
             save('places', list.slice(-100));
         }
     };
+    var log = new Log({ send: function (lines) { return api('note', { lines: lines }); } });
     var keeper = new Keeper({ api: guarded, player: player, onState: onState, places: places, programmeEnd: programmeEnd, note: note });
 
-    // Goes to the computer at home, for finding out why a picture stops. A lost one does not matter.
-    function note(text) {
-        api('note', { text: (playing ? playing.name : '-') + (keeper.at ? ' archive' : ' live') + ' ' + player.height() + 'p: ' + text }).catch(function () {});
+    // problem: with the last keys and states, for finding out how it came to it.
+    function note(text, problem) {
+        log.write((playing ? playing.name : '-') + (keeper.at ? ' archive ' + hm(keeper.at) : ' live') + ' ' + player.height() + 'p: ' + text);
+        if (problem) log.write('before it: ' + log.steps());
     }
+    window.addEventListener('error', function (e) {
+        if (!e.message) return; // a picture that did not load
+        log.write('SCRIPT ' + e.message + ' in ' + String(e.filename || '').split('/').pop() + ':' + e.lineno + ':' + e.colno);
+        log.write('before it: ' + log.steps());
+    });
+    window.addEventListener('unhandledrejection', function (e) {
+        var r = e.reason;
+        log.write('PROMISE ' + (r && (r.code || r.name)) + ' ' + (r && r.message || r) + ' ' + (/[\w-]+\.js:\d+:\d+/.exec(r && r.stack || '') || [''])[0]);
+    });
+    onApiFail = function (name, e, ms) {
+        // OLD: the viewer picked another channel meanwhile. What the platform says about an account is nobody's business.
+        if (e.code !== 'OLD') log.write('api ' + name + ' ' + e.code + (name === 'login' || e.message === e.code ? '' : ' ' + e.message) + ' after ' + ms + ' ms');
+    };
+    // A long evening: is it still well, and does the memory grow?
+    setInterval(function () {
+        var m = window.performance && performance.memory;
+        if (keeper.playing) note('fine for ' + Math.round((Date.now() - keeper.since) / 60000) + ' min' + (m ? ', memory ' + Math.round(m.usedJSHeapSize / 1e6) + ' MB' : ''));
+    }, 1800000);
 
     // Every call of the keeper. A service that restarted has lost the account, so sign in again.
     function guarded(name, body) {
         return api(name, body).catch(function (e) {
             if (e.code === 'SERVICE') {
+                log.write('starting the service again');
                 return startService().then(signInAgain).then(function () { return api(name, body); });
             }
             if (e.code !== 'AUTH') throw e;
@@ -122,6 +145,7 @@
     var told; // the session whose limit was shown
     var openingTimer;
     function onState(s) {
+        log.step(s.name + (s.reason && typeof s.reason === 'string' ? ' ' + s.reason : ''));
         screenSaver(s.name === 'paused' || s.name === 'stopped' || s.name === 'signin');
         clearTimeout(openingTimer);
         show('paused', s.name === 'paused');
@@ -924,7 +948,8 @@
             ev.preventDefault();
             return leaveKey(k);
         }
-        if (shown('signin')) return signInKey(ev, k);
+        if (shown('signin')) return signInKey(ev, k); // never into the log: here the password is typed
+        log.step(KEY_NAMES[k] || (k >= 48 && k <= 57 ? 'digit' : 'key ' + k));
         ev.preventDefault();
         if (!channels.length) {
             if (k === KEY.BACK || k === KEY.ESC) leave();
@@ -959,6 +984,7 @@
 
     // Leaving the app or turning the TV off ends the stream; coming back opens a new one.
     document.addEventListener('visibilitychange', function () {
+        log.write(document.hidden ? 'app put away' : 'app is back');
         if (document.hidden) keeper.stop();
         else if (playing && !shown('signin')) {
             var begun = keeper.at && keeper.begun;
@@ -994,6 +1020,7 @@
 
     notice('Spúšťam…');
     startService().then(function (r) {
+        log.write('app started, version ' + r.version + ', ' + (/Tizen [\d.]+/.exec(navigator.userAgent) || ['computer'])[0]);
         if (!account && !r.signedIn) return signIn();
         return (r.signedIn ? Promise.resolve() : api('login', account).catch(function (e) {
             if (e.code === 'BADLOGIN') throw e;

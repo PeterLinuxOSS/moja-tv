@@ -32,7 +32,9 @@
             // By default it goes on only with ten more seconds in store, and a live stream brings just a second each second.
             try {
                 av.setBufferingParam('PLAYER_BUFFER_FOR_RESUME', 'PLAYER_BUFFER_SIZE_IN_SECOND', 5);
-            } catch (e) { /* then the default */ }
+            } catch (e) { // then the default
+                this.onNote('setBufferingParam ' + e.name);
+            }
             av.setDisplayRect(0, 0, 1920, 1080);
             av.setDisplayMethod('PLAYER_DISPLAY_MODE_LETTER_BOX');
             av.prepareAsync(function () {
@@ -45,7 +47,10 @@
                         problem(e);
                     }
                 }
-                if (typeof from === 'number') av.seekTo(from, play, play);
+                if (typeof from === 'number') av.seekTo(from, play, function (e) {
+                    if (run === self.run) self.onNote('start at a place: ' + (e && e.name || e));
+                    play();
+                });
                 else play();
             }, problem);
         } catch (e) {
@@ -94,7 +99,10 @@
         this.last = ms;
         this.seeking = true;
         try {
-            webapis.avplay.seekTo(ms, done, done);
+            webapis.avplay.seekTo(ms, done, function (e) {
+                if (run === self.run) self.onNote('jump: ' + (e && e.name || e), true);
+                done();
+            });
         } catch (e) {
             this.seeking = false;
             this.onProblem(e.name);
@@ -114,7 +122,9 @@
     TvPlayer.prototype.pause = function () {
         try {
             webapis.avplay.pause();
-        } catch (e) { /* it has just stopped by itself; going on opens it again */ }
+        } catch (e) { // it has just stopped by itself; going on opens it again
+            this.onNote('pause ' + e.name, true);
+        }
     };
     TvPlayer.prototype.resume = function () {
         try {

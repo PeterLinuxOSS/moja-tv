@@ -4,7 +4,7 @@ const SECONDS = +process.env.SECONDS || 55;
 async function one(seed, slot, browser) {
     let x = seed * 7919 + 1; const rnd = n => { x = (x * 1103515245 + 12345) % 2147483648; return Math.floor(x / 65536) % n; }, pick = l => l[rnd(l.length)];
     const P = 9900 + slot * 5, m = mock(P + 1), bad = [], keys = []; m.half = rnd(2) === 0; m.forbid = rnd(2) === 0; m.ads = []; const ev = m.events = [], T0 = Date.now(), S = m.sessions, set = S.set.bind(S), del = S.delete.bind(S); S.set = (k, v) => { ev.push(`${Date.now() - T0} +${k}`); return set(k, v); }; S.delete = k => { if (S.has(k)) ev.push(`${Date.now() - T0} -${k}`); return del(k); };
-    http.createServer((q, r) => { let t = ''; q.on('data', d => t += d); q.on('end', () => { const b = JSON.parse(t); if (q.url === '/note') { (m.notes = m.notes || []).push(b.text); return r.end('{}'); } m.ads.push(q.url); setTimeout(() => r.end(JSON.stringify(q.url === '/learn' ? {} : { length: 600, ads: [[120, b.quick ? 240 : 300]], want: b.quick ? 1 : 0 })), 300); }); }).listen(P + 3, '127.0.0.1');
+    http.createServer((q, r) => { let t = ''; q.on('data', d => t += d); q.on('end', () => { const b = JSON.parse(t); if (q.url === '/note') { m.notes = (m.notes || []).concat(b.lines); return r.end('{}'); } m.ads.push(q.url); setTimeout(() => r.end(JSON.stringify(q.url === '/learn' ? {} : { length: 600, ads: [[120, b.quick ? 240 : 300]], want: b.quick ? 1 : 0 })), 300); }); }).listen(P + 3, '127.0.0.1');
     require('../dev.cjs')(P, { base: `http://127.0.0.1:${P + 1}`, allowed: ['127.0.0.1', 'localhost'], streams: ['127.0.0.1'], insecure: true, ads: { host: '127.0.0.1', port: P + 3, shortest: 60e3 }, port: P + 2 });
     const page = await (await browser.newContext({ viewport: { width: 1920, height: 1080 } })).newPage(); page.on('pageerror', e => bad.push('script error: ' + e.stack.split('\n').slice(0, 2).join(' ')));
     if (process.env.TV) await page.addInitScript(require('./avplay.cjs'), seed); // as on the TV
@@ -34,6 +34,10 @@ async function one(seed, slot, browser) {
         if (/^\d+:\d+:\d+/.test(s.time)) { const n = t => t.split(':').reduce((a, b, i) => a + b * [3600, 60, 1][i], 0), at = n(s.time), a = n(s.from), b = n(s.to); if (s.from && (at < a - 1 || at > b + 61)) await fail('the bar shows another programme'); if (Math.abs(at) && s.marks.some(q => q[0] < -.1 || q[0] + q[1] > 100.1)) await fail('a mark off the line'); }
         await press('Escape');
     }
+    await sleep(3000); const notes = m.notes || [];
+    if (!notes.some(l => /picture in \d+ ms/.test(l))) bad.push('the log is empty');
+    for (const l of notes) if (/SCRIPT|PROMISE/.test(l) || /heslo|divak|token=|https?:/.test(l)) bad.push('in the log: ' + l);
+    if (process.env.NOTES) console.log(notes.slice(0, +process.env.NOTES).join('\n'));
     const refused = await page.evaluate(() => window.__refused); if (refused && Object.keys(refused).length) console.log(`seed ${seed} refused calls: ${JSON.stringify(refused)}`);
     return { seed, rounds, bad };
 }

@@ -8,7 +8,7 @@ const SHOT = path.join(__dirname, 'shots'); fs.mkdirSync(SHOT, { recursive: true
     require('http').createServer((q, r) => {
         let t = '';
         q.on('data', d => t += d);
-        q.on('end', () => { const b = JSON.parse(t); if (q.url === '/note') { (m.notes = m.notes || []).push(b.text); return r.end('{}'); } (m.ads = m.ads || []).push(Object.assign({ path: q.url }, b)); const learnt = m.ads.filter(x => x.path === '/learn').length; r.end(JSON.stringify(q.url === '/learn' ? {} : { length: 600, ads: [[120, b.quick ? 240 : 300]], want: b.quick ? 1 : Math.max(0, 2 - learnt) })); });
+        q.on('end', () => { const b = JSON.parse(t); if (q.url === '/note') { m.notes = (m.notes || []).concat(b.lines); return r.end('{}'); } (m.ads = m.ads || []).push(Object.assign({ path: q.url }, b)); const learnt = m.ads.filter(x => x.path === '/learn').length; r.end(JSON.stringify(q.url === '/learn' ? {} : { length: 600, ads: [[120, b.quick ? 240 : 300]], want: b.quick ? 1 : Math.max(0, 2 - learnt) })); });
     }).listen(P + 3, '127.0.0.1');
     dev(P, { base: 'http://127.0.0.1:' + (P + 1), allowed: ['127.0.0.1', 'localhost'], streams: ['127.0.0.1'], insecure: true, ads: /[DF]/.test(PART) && { host: '127.0.0.1', port: P + 3, shortest: 60e3 }, port: P + 2 });
     const sleep = ms => new Promise(r => setTimeout(r, ms));

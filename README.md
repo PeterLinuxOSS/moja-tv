@@ -41,8 +41,8 @@ Výnimkou je pretočenie celej reklamy.
 4. Nainštalovať:
 
 ```
-tizen package -t wgt -s <profil> -- PeterTV-1.3.5.wgt
-tizen install -n PeterTV-1.3.5.wgt -t <televízor>
+tizen package -t wgt -s <profil> -- PeterTV-1.3.6.wgt
+tizen install -n PeterTV-1.3.6.wgt -t <televízor>
 ```
 
 Skúšané na jedinom televízore: Samsung Q90R (2019), Tizen 5.0.
@@ -71,7 +71,9 @@ Bez nej appka funguje, len bez pásiem reklám.
 4. Zostaviť cez `python build.py --home`.
 
 Služba nemá prihlásenie: patrí **iba do domácej siete**, nie na internet.
-Appka jej posiela adresu nahrávky a krátke správy o výpadkoch (kanál a príčina).
+Appka jej posiela adresu nahrávky a denník: kanál, výpadky, chyby, rýchlosť a posledné stlačené tlačidlá.
+Heslo, e-mail ani adresy streamov v denníku nie sú. Číta sa cez `journalctl -u moja-tv-ads | grep note:`.
+Bez nastaveného počítača doma sa nič neposiela ani neukladá.
 
 ## Súkromie
 
@@ -93,6 +95,7 @@ Testy (treba `ffmpeg`, Playwright a Edge alebo Chrome):
 
 ```
 node test/keeper.cjs
+node test/log.cjs
 PW=<cesta k playwright> BROWSER_EXE=<cesta k prehliadaču> node test/run.cjs
 TV=1 PW=… BROWSER_EXE=… node test/fuzz.cjs 1,2,3
 ```
