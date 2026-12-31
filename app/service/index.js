@@ -11,7 +11,7 @@ var Ads = require('./ads').Ads;
 var Phone = require('./phone').Phone;
 
 var PORT = 8391;
-var VERSION = '1.4.1';
+var VERSION = '1.4.2';
 var server = null;
 
 // home.json, made by whoever builds the app: { "ads": { "host": "192.168.1.10", "port": 8112 } }
