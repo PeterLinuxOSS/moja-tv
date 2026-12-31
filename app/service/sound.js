@@ -2,8 +2,6 @@
 // Opens the sound of a recording for the screen part, which looks for commercial breaks in it by itself.
 // Without a computer at home nothing else can do it.
 var crypto = require('crypto');
-var http = require('http');
-var https = require('https');
 var url = require('url');
 var failure = require('./web').failure;
 
@@ -97,24 +95,7 @@ Sound.prototype.send = function (path, res) {
     var m = /^\/piece\/([0-9a-f]{32})\/(\d+)$/.exec(path);
     var address = m && m[1] === this.key && this.pieces[m[2]];
     if (!address) return false;
-    var u = url.parse(address);
-    var plain = this.web.insecure;
-    function fail() {
-        if (!res.headersSent) res.writeHead(502);
-        res.end();
-    }
-    if (u.protocol !== (plain ? 'http:' : 'https:') || this.web.allowed.indexOf(u.hostname) < 0) {
-        fail();
-        return true;
-    }
-    var req = (plain ? http : https).get({
-        hostname: u.hostname, port: u.port, path: u.path, agent: this.web.agent, ca: this.web.ca, rejectUnauthorized: true
-    }, function (r) {
-        res.writeHead(r.statusCode === 200 ? 200 : 502, { 'Content-Type': 'application/octet-stream', 'Cache-Control': 'no-store' });
-        r.pipe(res);
-    });
-    req.setTimeout(20000, function () { req.abort(); });
-    req.on('error', fail);
+    this.web.pipe(address, res);
     return true;
 };
 

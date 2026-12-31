@@ -12,7 +12,7 @@ function world(options) {
         const s = { id, url: 'x', now: w.now, end: w.now + 900e3 };
         if (name === 'archive' && w.fail && b.aside) { w.open.delete(id); return Promise.reject(Object.assign(new Error('x'), { code: 'NOARCHIVE' })); }
         w.most = Math.max(w.most || 0, w.open.size);
-        if (name === 'archive') { const start = Math.floor((b.at - T0) / (2 * HOUR)) * 2 * HOUR + T0; Object.assign(s, { start, stop: start + 2 * HOUR + 15 * MIN, skip: w.skip, grace: 60, pause: 300 }); }
+        if (name === 'archive') { const start = Math.floor((b.at - T0) / (2 * HOUR)) * 2 * HOUR + T0; Object.assign(s, { whole: !!b.whole && w.whole, start, stop: start + 2 * HOUR + 15 * MIN, skip: w.skip, grace: 60, pause: 300 }); }
         return Promise.resolve(s);
     };
     w.k = new Keeper({ api, player, crossAt: w.crossAt, now: () => w.now, onState: s => w.states.push(s.name), setTimeout: (f, ms) => { const t = { f, at: w.now + ms }; w.timers.push(t); return t; }, clearTimeout: t => { w.timers = w.timers.filter(x => x !== t); } });
@@ -46,6 +46,8 @@ const ch = { id: 1, days: 14 }, tests = {
     'a dead stream without a word is opened anew soon': async () => { const w = world(); w.k.play(ch); await w.run(MIN); w.on = false; await w.run(10e3); assert.equal(w.n, 2); },
     'a jump or a switch while gathering': async () => { const w = world(); w.k.play(ch, T0 - 4 * HOUR); await w.run(MIN); w.on = false; w.player.onBuffering(); await w.run(2000); w.k.seek(w.k.time() - 30e3); await w.run(5000); assert.equal(w.k.current, 'playing'); w.on = false; w.player.onBuffering(); await w.run(1000); w.k.play(ch); await w.run(5000); assert.equal(w.k.current, 'playing'); assert.equal(w.open.size, 1); },
     'a line too weak for the best picture': async () => { const w = world(); w.k.play(ch); await w.run(MIN); for (let i = 0; i < 3; i++) { w.on = false; w.player.onBuffering(); await w.run(3000); w.on = true; await w.run(3000); } assert.ok(w.k.anyUntil > w.now); assert.equal(w.k.current, 'playing'); },
+    'a recording on air goes on past the place where it ended at opening': async () => { const w = world({ whole: true }); w.now = T0 + HOUR; w.k.play(ch, T0 + 57 * MIN); await w.run(30 * MIN); assert.equal(w.n, 1); assert.ok(w.k.time() > T0 + 86 * MIN); w.k.seek(w.k.time() + MIN); await w.run(3000); assert.equal(w.n, 1); },
+    'a TV that cannot do that gets the copy that ends': async () => { const w = world({ whole: true }); w.now = T0 + HOUR; w.k.play(ch, T0 + 57 * MIN); await w.run(2.5 * MIN); const t = w.k.at; w.player.onProblem('PLAYER_ERROR_CONNECTION_FAILED'); await w.run(5000); assert.equal(w.k.current, 'playing'); assert.ok(!w.k.archive.whole); assert.ok(Math.abs(w.k.at - t) < 8000); },
     'the next recording is taken over in the break, not in the middle of the film': async () => {
         const w = world({ crossAt: (c, a) => a.start + 2 * HOUR + 4 * MIN }); w.k.play(ch, T0 - 4 * HOUR + 115 * MIN); await w.run(8 * MIN); assert.equal(w.n, 1); const before = w.k.time(); await w.run(2 * MIN);
         assert.equal(w.n, 2); assert.equal(w.k.archive.start, T0 - 2 * HOUR); assert.ok(Math.abs(w.k.time() - before - 2 * MIN) < 5000); assert.equal(w.open.size, 1); assert.equal(w.most, 2); assert.ok(!w.states.includes('ended')); assert.equal(w.states.filter(s => s === 'opening').length, 1); assert.equal(w.k.current, 'playing');

@@ -117,7 +117,7 @@ Ads.prototype.look = function (channel, start, group, epg) {
             if (!r) return { ads: [], more: false };
             it.start = r.start;
             it.stop = r.stop;
-            return self.ask('/ads', { id: it.name, group: group, at: r.start, url: r.url, quick: it.step === 0 }).then(function (x) {
+            return self.ask('/ads', { id: it.name, group: group, at: r.start, stop: r.stop, url: r.url, quick: it.step === 0 }).then(function (x) {
                 it.step++;
                 return {
                     ads: x.ads.map(function (a) { return [r.start + a[0] * 1000, r.start + a[1] * 1000]; }),

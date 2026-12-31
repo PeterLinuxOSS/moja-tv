@@ -51,6 +51,10 @@ Reklama, ktorá ešte beží naživo, sa pretočiť nedá. Appka vtedy ponúkne 
 
 ## Inštalácia
 
+**Najjednoduchšie, z mobilu alebo počítača:** obrázkový návod [docs/navod.pdf](docs/navod.pdf), ten istý ako stránka [docs/navod.html](docs/navod.html).
+
+Pre skúsených, cez Tizen Studio:
+
 1. Na TV zapnúť **Developer Mode** a zadať IP adresu počítača.
 2. Stiahnuť `MojaTV-<verzia>.wgt` z [Releases](../../releases).
 3. Balík **podpísať vlastným certifikátom Samsung** pre danú TV (podľa jej DUID).
@@ -58,8 +62,8 @@ Reklama, ktorá ešte beží naživo, sa pretočiť nedá. Appka vtedy ponúkne 
 4. Nainštalovať:
 
 ```
-tizen package -t wgt -s <profil> -- MojaTV-1.7.2.wgt
-tizen install -n MojaTV-1.7.2.wgt -t <televízor>
+tizen package -t wgt -s <profil> -- MojaTV-1.7.3.wgt
+tizen install -n MojaTV-1.7.3.wgt -t <televízor>
 ```
 
 Skúšané na jedinom televízore: Samsung Q90R (2019), Tizen 5.0.
@@ -173,6 +177,8 @@ node test/keeper.cjs
 node test/log.cjs
 node test/phone.cjs
 node test/remote.cjs
+node test/lists.cjs
+node test/breaks.cjs
 node test/collect.cjs        # FULL=1: aj so skutočným hľadaním
 NODE=node pytest test/test_integration.py   # treba pytest-homeassistant-custom-component
 PW=<cesta k playwright> BROWSER_EXE=<cesta k prehliadaču> node test/run.cjs

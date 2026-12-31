@@ -37,6 +37,7 @@
         this.player.onNote = this.note;
         this.waits = []; // when the picture had to wait for data
         this.any = false; // the player may always choose a poorer picture
+        this.parts = false; // the TV could not play a recording whose end is still to come
         this.anyUntil = 0; // until then the player may take a poorer picture
     }
 
@@ -120,6 +121,7 @@
         // Every fourth try takes the server's own list, in case ours is what does not open.
         var ask = { channel: this.channel.id, all: this.any || this.now() < this.anyUntil, plain: this.attempt % 4 === 3 };
         if (this.at) ask.at = this.at + 1000;
+        if (this.at && !this.parts) ask.whole = true;
         this.api(this.at ? 'archive' : 'session', ask).then(function (s) {
             if (run !== self.run) {
                 self.api('expire', { id: s.id }).catch(function () {});
@@ -252,6 +254,11 @@
             this.state('signin', why);
             return;
         }
+        // Past what there was at opening: that way does not work here. The copy that ends always did.
+        if (this.archive && this.archive.whole && this.at > this.archive.now - 90000) {
+            this.parts = true;
+            this.note('recordings on air in parts from now on');
+        }
         this.leave();
         if (why === 'NOARCHIVE') {
             this.state('noarchive');
@@ -342,7 +349,7 @@
         // From live into the archive: everything up to now counts as seen.
         if (!this.archive) return this.play(this.channel, to.at, Math.max(this.furthest, this.time()));
         // Released during a long pause, still opening, or further than the list of a programme on air reached at opening.
-        var beyond = this.archive.stop > this.archive.now && to.at > this.archive.now - LIVE_LAG;
+        var beyond = !this.archive.whole && this.archive.stop > this.archive.now && to.at > this.archive.now - LIVE_LAG;
         if (!this.session || !this.playing && !this.paused || beyond) return this.goOn(to.at);
         var self = this;
         this.at = to.at;

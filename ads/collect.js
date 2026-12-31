@@ -8,7 +8,7 @@ const fs = require('fs'), path = require('path'), { spawn } = require('child_pro
 const { Platform } = require('../app/service/platform');
 const { Ads } = require('../app/service/ads');
 
-const FINDER = 2; // raised when ads.py finds more: what is known is then compared once more
+const FINDER = 3; // raised when ads.py finds more: what is known is then compared once more
 const MINUTE = 60e3, HOUR = 60 * MINUTE;
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const plain = s => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/\bhd\b/g, '').replace(/[^a-z0-9]+/g, ' ').trim();
@@ -120,7 +120,7 @@ class Collector {
         try {
             if (Math.abs(r.start - p.start) > 5 * MINUTE) return this.later(p, 6 * HOUR); // another programme was given
             if (r.stop > Date.now() - MINUTE) return this.later(p, r.stop - Date.now() + 5 * MINUTE); // still being recorded
-            const q = { id: p.key, group: p.group, at: r.start, url: r.url }, until = Date.now() + 10 * MINUTE;
+            const q = { id: p.key, group: p.group, at: r.start, stop: r.stop, url: r.url }, until = Date.now() + 10 * MINUTE;
             let x;
             do x = await this.ask('/ads', { ...q, quick: true }); while (x.partial && Date.now() < until && !this.stopped);
             if (this.stopped) return;
@@ -150,7 +150,7 @@ class Collector {
             if (!p.ads || p.steps > 1 || this.data.heard[p.group] - p.heard < [4, 12][p.steps]) continue;
             p.steps++;
             try {
-                this.take(p, await this.ask('/again', { id: key }));
+                this.take(p, await this.ask('/again', { id: key, at: p.start, stop: p.stop }));
             } catch (e) {
                 p.steps = 2; // forgotten there already
             }

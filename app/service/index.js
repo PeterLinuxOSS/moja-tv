@@ -14,7 +14,7 @@ var Phone = require('./phone').Phone;
 var Remote = require('./remote').Remote;
 
 var PORT = 8391;
-var VERSION = '1.7.2';
+var VERSION = '1.7.3';
 var SHARED = 'https://mojatv.gameboosting.top'; // times of commercial breaks for every TV, see ads/collect.js
 var server = null;
 
@@ -50,9 +50,12 @@ function start(options) {
     // plain: the server's own list, for a player that cannot open ours.
     function prepare(s, b, close) {
         if (b.plain) return s;
-        return lists.open(s.url, { close: close, all: !!b.all }).then(function (r) {
+        // Close behind the broadcast there would be nothing to come in time.
+        var whole = close && b.whole === true && s.now - Number(b.at) > 60000;
+        return lists.open(s.url, { close: close, all: !!b.all, length: whole ? (s.stop - s.start) / 1000 : 0 }).then(function (r) {
             if (r.path) s.url = r.path;
             s.height = r.height;
+            s.whole = whole;
             return s;
         }, function (e) {
             if (close) throw e;
@@ -136,6 +139,13 @@ function start(options) {
                 res.writeHead(200, { 'Content-Type': 'application/vnd.apple.mpegurl', 'Cache-Control': 'no-store' });
                 res.end(text);
             }).catch(function () { send(502, {}); });
+        }
+        var piece = req.method === 'GET' && !origin && (host === '127.0.0.1' || host === 'localhost') && lists.piece(req.url);
+        if (piece) {
+            return piece.then(function (address) {
+                if (address) lists.web.pipe(address, res);
+                else send(404, {});
+            });
         }
         if (req.method === 'GET' && req.headers['x-moja-tv'] === '1' && (host === '127.0.0.1' || host === 'localhost') && sound.send(req.url, res)) return;
         if (req.headers['x-moja-tv'] !== '1' || (host !== '127.0.0.1' && host !== 'localhost')) return send(403, { error: 'FORBIDDEN' });

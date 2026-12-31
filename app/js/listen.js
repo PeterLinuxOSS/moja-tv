@@ -276,7 +276,7 @@
                         return shelf.get(p.key).then(function (kept) { return kept && add(name, kept.prints[0], (p.at - it.start) / 1000); });
                     });
                 }, it.compared.itself ? Promise.resolve() : add('itself', it.prints[0], 0));
-            }).then(function () { return work({ hits: it.hits }); }).then(function (x) { return x.result; });
+            }).then(function () { return work({ hits: it.hits, stop: (it.stop - it.start) / 1000 }); }).then(function (x) { return x.result; });
         }
 
         // One more programme of the station. Resolves with false when there is none left.

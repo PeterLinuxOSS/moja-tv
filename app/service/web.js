@@ -147,4 +147,25 @@ Web.prototype.open = function (address, body, type, hops) {
     });
 };
 
+// Passes a piece of a stream on as it comes.
+Web.prototype.pipe = function (address, res) {
+    var u = url.parse(address);
+    function fail() {
+        if (!res.headersSent) res.writeHead(502);
+        res.end();
+    }
+    if (u.protocol !== (this.insecure ? 'http:' : 'https:') || this.allowed.indexOf(u.hostname) < 0) return fail();
+    var req = (this.insecure ? http : https).get({
+        hostname: u.hostname, port: u.port, path: u.path, agent: this.agent, ca: this.ca, rejectUnauthorized: true
+    }, function (r) {
+        var headers = { 'Content-Type': r.headers['content-type'] || 'application/octet-stream', 'Cache-Control': 'no-store' };
+        if (r.statusCode === 200 && r.headers['content-length']) headers['Content-Length'] = r.headers['content-length'];
+        res.writeHead(r.statusCode === 200 ? 200 : 502, headers);
+        r.pipe(res);
+    });
+    req.setTimeout(20000, function () { req.abort(); });
+    req.on('error', fail);
+    res.on('close', function () { req.abort(); }); // the player does not want it any more
+};
+
 module.exports = { Web: Web, failure: failure };

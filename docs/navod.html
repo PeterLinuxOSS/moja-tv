@@ -1,0 +1,154 @@
+<!DOCTYPE html>
+<html lang="sk"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Moja TV do televízora</title>
+<meta name="claude:search" content="Obrázkový návod v slovenčine, ako nainštalovať appku Moja TV do televízora Samsung z mobilu alebo počítača. Päť krokov s nakreslenými obrazovkami, odškrtávanie hotového a riešenia častých problémov. Jantárovo-tmavé farby appky. Installation guide, sideloading manual.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Lexend:wght@400;600;800&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#10151f);--ink:light-dark(#10151f,#f2f4f7);--soft:light-dark(#4a5568,#a9b4c4);--alt:light-dark(#fff1d6,#1a2331);--line:light-dark(#d9dee6,#33415a);--amber:#ffb020;--dark:#10151f;--ok:light-dark(#0b7a4b,#4fd69a)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:20px}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.6 Lexend,Verdana,sans-serif;overflow-x:clip}
+.band{padding:clamp(32px,5vw,68px) max(5vw,16px)}
+.in{max-width:1080px;margin:auto}
+h1,h2,h3,p,ol,ul{margin:0}
+h1{font-size:clamp(34px,6vw,52px);line-height:1.08;font-weight:800;letter-spacing:-.01em}
+h2{font-size:clamp(25px,3.6vw,34px);line-height:1.15;font-weight:800}
+a{color:inherit;text-underline-offset:3px}
+b{font-weight:600}
+:focus-visible{outline:3px solid #2f6fed;outline-offset:3px}
+.hero{background:var(--amber);color:var(--dark);padding-bottom:0;overflow:hidden}
+.hero .in{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.15fr);gap:32px;align-items:center}
+.hero p{margin-top:16px;font-size:19px}
+.hero svg{display:block;width:100%;height:auto;align-self:end}
+.need{list-style:none;padding:0;margin-top:24px;display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:22px 32px}
+.need b{display:block;font-size:19px}.need span{color:var(--soft)}
+.pick{display:flex;flex-wrap:wrap;gap:10px;margin-top:18px}
+.pick button{font:600 17px Lexend,Verdana,sans-serif;min-height:52px;padding:10px 24px;border-radius:26px;border:2px solid var(--ink);background:none;color:var(--ink);cursor:pointer}
+.pick button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.step:nth-of-type(odd){background:var(--alt)}
+.step .in{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:clamp(24px,5vw,64px);align-items:center}
+.step h2{display:flex;gap:16px;align-items:center}
+.num{flex:none;width:54px;height:54px;border-radius:50%;background:var(--amber);color:var(--dark);display:grid;place-items:center;font-size:27px}
+.step ol{padding-left:26px;margin-top:20px}.step li{padding-left:6px;margin-top:12px}.step li::marker{font-weight:800}
+.tip{margin-top:20px;color:var(--soft);font-size:16px}
+.btn{display:inline-block;margin-top:6px;padding:12px 22px;border-radius:26px;background:var(--amber);color:var(--dark);font-weight:600;text-decoration:none}
+kbd{font:600 15px Lexend,Verdana,sans-serif;background:var(--dark);color:#fff;border-radius:7px;padding:3px 9px;white-space:nowrap;box-shadow:0 0 0 1px #5b6b80}
+.done{display:inline-flex;gap:12px;align-items:center;min-height:48px;margin-top:18px;font-weight:600;cursor:pointer}
+.done input{width:28px;height:28px;accent-color:#0b7a4b;margin:0}
+.step.ok h2{color:var(--ok)}
+.tv{background:#05070b;border-radius:14px;padding:10px;color:#f2f4f7;font-size:clamp(13px,1.5vw,16px)}
+.tv>div{background:#1b2433;border-radius:6px;aspect-ratio:16/9;display:grid;place-content:center;justify-items:center;gap:12px;padding:12px;text-align:center}
+.stand{width:34%;height:12px;background:#05070b;margin:0 auto;border-radius:0 0 8px 8px}
+.keys{display:flex;gap:8px}.keys i{font-style:normal;font-weight:800;width:clamp(34px,4vw,46px);aspect-ratio:1;border-radius:50%;background:#f2f4f7;color:#10151f;display:grid;place-items:center;font-size:20px}
+.dlg{background:#f2f4f7;color:#10151f;border-radius:10px;padding:14px 18px;width:min(300px,100%);text-align:left}
+.dlg div{display:flex;justify-content:space-between;gap:10px;margin-top:8px}.dlg .on{background:#0b7a4b;color:#fff;border-radius:12px;padding:0 12px}.dlg .ip{border:2px solid #ffb020;border-radius:6px;padding:0 8px;font-weight:600}
+.phone{width:min(290px,100%);margin:auto;background:#05070b;border-radius:34px;padding:11px;color:#10151f;font-size:15px;line-height:1.4}
+.phone>div{background:#f2f2f7;border-radius:24px;padding:22px 14px 18px;display:grid;gap:11px}
+.phone .row{background:#fff;border-radius:12px;padding:11px 13px}.phone .hit{outline:4px solid #ffb020}.phone small{display:block;color:#5b6475;font-size:13px}
+.phone .go{background:#10815a;color:#fff;border-radius:10px;padding:11px;text-align:center;font-weight:600}
+.phone .set{background:#0d1724;color:#fff;border-radius:12px;padding:16px}
+.pair{display:grid;gap:18px}
+.cover{position:relative}.cover span{position:absolute;left:12.4%;top:37%;width:17.4%;height:27%;background:var(--amber);color:var(--dark);font-weight:600;font-size:clamp(9px,1.15vw,13px);line-height:1.25;display:grid;place-items:center;text-align:center;border-radius:6px}
+.shot{width:100%;height:auto;display:block;border-radius:6px}
+.fin{background:var(--amber);color:var(--dark)}
+.fin table{border-collapse:collapse;width:100%;max-width:720px;margin-top:20px}.fin td{padding:12px 14px 12px 0;border-top:2px solid #10151f33;vertical-align:top}.fin td:first-child{width:9.5em;font-weight:800}
+details{border-top:1px solid var(--line)}details:last-of-type{border-bottom:1px solid var(--line)}
+summary{font-weight:600;padding:15px 4px;min-height:44px;cursor:pointer}
+details p,details ul{padding:0 4px 18px 24px;max-width:66ch}
+.help{margin-top:22px}.safe{margin-top:34px;max-width:66ch}.safe p{margin-top:10px}
+body.android .pc,body.pc .android{display:none}
+@media(max-width:760px){.hero .in,.step .in{grid-template-columns:minmax(0,1fr)}.fin td:first-child{width:7em}}
+@media print{*{print-color-adjust:exact;-webkit-print-color-adjust:exact}body{font-size:14px}.band{padding:22px 0}.hero,.fin{padding-left:22px;padding-right:22px}.hero{padding-bottom:0}.step,.fin,.need li,details{break-inside:avoid}.step{padding-left:18px;padding-right:18px}.pick,.done{display:none}h1{font-size:36px}h2{font-size:24px}.hero .in,.step .in{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.phone{width:235px;font-size:13px}.tv{font-size:12px}
+.which{display:none}ol.android::before,.pc.both::before{display:block;font-weight:800;margin:10px 0 4px}ol.android::before{content:"Z mobilu";margin-left:-1.4em}.pc.both::before{content:"Z počítača"}body.android .pc.both,body.pc .android.both{display:block}}
+</style></head><body class="android">
+
+<header class="band hero"><div class="in">
+<div style="padding-bottom:clamp(8px,4vw,52px)"><h1>Moja TV do&nbsp;televízora Samsung</h1><p>Stačí mobil a Wi-Fi.<br>Päť krokov, žiadne programovanie.</p><p><a href="#krok1"><b>Začať krokom 1</b></a></p></div>
+<svg viewBox="0 0 560 380" role="img" aria-label="Mobil posiela appku Moja TV do televízora cez domácu Wi-Fi">
+<rect y="318" width="560" height="62" fill="#d98a06"/><rect x="190" y="284" width="350" height="46" rx="6" fill="#7a4a12"/><path d="M190 312h350v12a6 6 0 0 1-6 6H196a6 6 0 0 1-6-6z" fill="#5c360b"/>
+<rect x="330" y="262" width="70" height="24" fill="#05070b"/><rect x="176" y="44" width="376" height="222" rx="12" fill="#05070b"/><rect x="186" y="54" width="356" height="202" rx="5" fill="#1b2433"/><path d="M186 256 390 54h152v197a5 5 0 0 1-5 5z" fill="#222e42"/>
+<g transform="translate(304 84) scale(.234)"><rect width="512" height="512" rx="90" fill="#ffb020"/><path d="M128 92h62a28 28 0 0 1 20 8l46 48 46-48a28 28 0 0 1 20-8h62a56 56 0 0 1 56 56v244a28 28 0 0 1-28 28h-48a28 28 0 0 1-28-28v-32H176v32a28 28 0 0 1-28 28h-48a28 28 0 0 1-28-28V148a56 56 0 0 1 56-56z" fill="#10151f"/><path d="M212 206a13 13 0 0 1 20-11l84 48a13 13 0 0 1 0 22l-84 48a13 13 0 0 1-20-11z" fill="#f2f4f7"/></g>
+<text x="364" y="238" text-anchor="middle" font-family="Lexend,Verdana,sans-serif" font-weight="800" font-size="24" fill="#f2f4f7">Moja TV</text>
+<path d="M40 366c0-60 18-96 62-104l34 42-10 76H40z" fill="#8a4b2a"/><g transform="rotate(-8 92 210)"><rect x="42" y="118" width="102" height="186" rx="16" fill="#10151f"/><rect x="50" y="128" width="86" height="166" rx="9" fill="#f2f4f7"/><rect x="60" y="196" width="66" height="28" rx="8" fill="#10815a"/><path d="M93 146v28m-11-11 11 11 11-11" fill="none" stroke="#10151f" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/></g><path d="M128 296c18-20 30-18 34-8s-16 30-34 42z" fill="#a85f38"/>
+<g fill="none" stroke="#10151f" stroke-width="8" stroke-linecap="round"><path d="M118 82a22 22 0 0 1 20 20"/><path d="M122 58a46 46 0 0 1 40 40" opacity=".65"/><path d="M126 34a70 70 0 0 1 42 28" opacity=".35"/></g></svg>
+</div></header>
+
+<section class="band"><div class="in"><h2>Čo si priprav</h2>
+<ul class="need">
+<li><b>Televízor Samsung</b><span>Smart TV z roku 2017 alebo novší.</span></li>
+<li><b>Mobil s Androidom</b><span>Alebo počítač. iPhone ide ťažko, zober radšej počítač.</span></li>
+<li><b>Rovnaká Wi-Fi</b><span>Mobil aj televízor doma na tej istej sieti.</span></li>
+<li><b>Účet Samsung</b><span>Je zadarmo. <a href="https://account.samsung.com">account.samsung.com</a></span></li>
+<li><b>Účet TeatrO alebo flexiTV</b><span>E-mail a heslo, ktorými sa prihlasuješ teraz.</span></li>
+<li><b>Súbor Moja TV</b><span>Končí na <b style="display:inline;font-size:inherit">.wgt</b>. Ulož si ho, nerozbaľuj ho.</span></li>
+</ul>
+<h2 class="which" style="margin-top:44px">Z čoho budeš inštalovať?</h2>
+<div class="pick"><button id="p-android" type="button">Mobil s Androidom</button><button id="p-pc" type="button">Počítač</button></div>
+</div></section>
+
+<section class="band step" id="krok1"><div class="in"><div><h2><span class="num">1</span>Stiahni pomocníka</h2>
+<p class="tip">Volá sa Apps2Samsung. Je zadarmo a pošle appku do televízora.</p>
+<ol class="android"><li>Na mobile ťukni sem:<br><a class="btn" href="https://github.com/Apps2Samsung/Apps2Samsung/releases/download/v3.3.1/Apps2Samsung-v3.3.1-android.apk">Stiahnuť pre Android</a></li><li>Otvor stiahnutý súbor.</li><li>Mobil sa spýta na <b>neznáme aplikácie</b> → povoľ.</li><li>Ťukni <b>Inštalovať</b> a pomocníka otvor.</li></ol>
+<div class="pc both"><ol><li>Na počítači klikni sem:<br><a class="btn" href="https://github.com/Apps2Samsung/Apps2Samsung/releases/download/v3.3.1/Apps2Samsung-v3.3.1-win-x64.msi">Stiahnuť pre Windows</a><br><a href="https://github.com/Apps2Samsung/Apps2Samsung/releases/latest">Mac alebo Linux</a></li><li>Otvor stiahnutý súbor a nainštaluj ho.</li><li>Spusti <b>Apps2Samsung</b>.</li></ol></div>
+<label class="done"><input type="checkbox" id="d1">Mám to</label></div>
+<div class="phone" aria-hidden="true"><div><div class="set"><b>Samsung TV</b><br>● Developer Mode is off</div><div class="row hit"><b>Fix Developer Mode</b><small>toto ťukneš v ďalšom kroku</small></div><div class="row">Search apps</div></div></div>
+</div></section>
+
+<section class="band step" id="krok2"><div class="in"><div><h2><span class="num">2</span>Odomkni televízor</h2>
+<ol class="android"><li>V pomocníkovi ťukni <kbd>Fix Developer Mode</kbd>.<br>Zapíš si <b>adresu</b>, napríklad 192.168.1.25.</li><li>Na televízore stlač <b>Domov</b> → <b>Aplikácie</b> (Apps).</li><li>V pomocníkovi otvor dole <kbd>Remote</kbd>.<br>Mobil je teraz ovládač.</li><li>Na televízore potvrď <b>Povoliť</b> (Allow).</li><li>Ťukni <kbd>123</kbd> a potom <b>1 2 3 4 5</b>.</li><li>Na televízore sa otvorí okienko → prepni na <b>On</b>.</li><li>Do <b>Host PC IP</b> napíš tú adresu → <b>OK</b>.</li></ol>
+<div class="pc both"><ol><li>V pomocníkovi ťukni <kbd>Fix Developer Mode</kbd>.<br>Zapíš si <b>adresu</b>, napríklad 192.168.1.25.</li><li>Na televízore stlač <b>Domov</b> → <b>Aplikácie</b> (Apps).</li><li>V programe otvor <kbd>Remote</kbd>.<br>Počítač je teraz ovládač.</li><li>Na televízore potvrď <b>Povoliť</b> (Allow).</li><li>Na klávesnici stlač <b>1 2 3 4 5</b>.</li><li>Na televízore sa otvorí okienko → prepni na <b>On</b>.</li><li>Do <b>Host PC IP</b> napíš tú adresu → <b>OK</b>.</li></ol></div>
+<p class="tip">Prečo nie ovládačom od televízora? Na niektorých televízoroch ním okienko neotvoríš.<br>Ak má tvoj ovládač skutočné čísla, skús najprv ten.</p>
+<label class="done"><input type="checkbox" id="d2">Mám to</label></div>
+<div class="pair" aria-hidden="true"><div class="phone"><div><div class="set"><b>Remote</b><br>● Samsung TV</div><div class="row hit"><b>123</b><span class="keys" style="margin-top:8px"><i>1</i><i>2</i><i>3</i><i>4</i><i>5</i></span></div></div></div>
+<div><div class="tv"><div><div class="dlg"><b>Developer mode</b><div><span>Developer mode</span><span class="on">On</span></div><div><span>Host PC IP</span><span class="ip">192.168.1.25</span></div></div></div></div><div class="stand"></div></div></div>
+</div></section>
+
+<section class="band step" id="krok3"><div class="in"><div><h2><span class="num">3</span>Reštartuj televízor</h2>
+<ol><li><b>Podrž</b> vypínač na ovládači.</li><li>Drž ho, kým sa neukáže logo Samsung.</li><li>V pomocníkovi musí svietiť <kbd>Ready</kbd>.</li></ol>
+<p class="tip">Nejde to? Vytiahni televízor zo zásuvky na 30 sekúnd.<br>Obyčajné vypnutie ovládačom nestačí.</p>
+<label class="done"><input type="checkbox" id="d3">Mám to</label></div>
+<div aria-hidden="true"><div class="tv"><div style="background:#000"><b style="font-size:1.9em;letter-spacing:.06em">SAMSUNG</b><span>teraz pusti vypínač</span></div></div><div class="stand"></div></div>
+</div></section>
+
+<section class="band step" id="krok4"><div class="in"><div><h2><span class="num">4</span>Pošli Moju TV</h2>
+<ol class="android"><li>V pomocníkovi zíď <b>úplne dole</b>.</li><li>Ťukni <kbd>WGT / TPK</kbd>.</li><li>Vyber súbor <b>MojaTV</b>.</li><li>Prvýkrát sa prihlás účtom <b>Samsung</b>.</li><li>Počkaj na <kbd>Installation successful</kbd>.</li></ol>
+<div class="pc both"><ol><li>V programe klikni <kbd>Install a file…</kbd>.</li><li>Vyber súbor <b>MojaTV</b>.</li><li>Prvýkrát sa prihlás účtom <b>Samsung</b>.</li><li>Počkaj na <kbd>Installation successful</kbd>.</li></ol></div>
+<p class="tip">Tu patrí účet <b>Samsung</b>, nie TeatrO.<br>Televízor nechaj zapnutý.</p>
+<label class="done"><input type="checkbox" id="d4">Mám to</label></div>
+<div class="phone" aria-hidden="true"><div><div class="set"><b>Samsung TV</b><br>● Ready to install</div><div class="row hit"><b>WGT / TPK</b><small>Install a .wgt or .tpk file</small></div><div class="go">Installation successful</div></div></div>
+</div></section>
+
+<section class="band step" id="krok5"><div class="in"><div><h2><span class="num">5</span>Prihlás sa a pozeraj</h2>
+<ol><li>Na televízore otvor <b>Moja TV</b>.<br>Nájdeš ju v Aplikáciách.</li><li>Fotoaparátom v mobile naskenuj <b>štvorcový kód</b>.</li><li>V mobile napíš e-mail a heslo z <b>TeatrO</b> alebo <b>flexiTV</b>.</li><li>Ťukni <b>Prihlásiť</b>. Televízor začne hrať.</li></ol>
+<label class="done"><input type="checkbox" id="d5">Hrá to</label></div>
+<div><div class="tv"><div class="cover" style="display:block;padding:0;background:none"><img class="shot" src="prihlasenie.png" alt="Prihlásenie v Mojej TV: vľavo kód na naskenovanie, vpravo e-mail a heslo"><span>kód naskenuj z tvojej TV</span></div></div><div class="stand"></div></div>
+</div></section>
+
+<section class="band fin"><div class="in"><h2>Ovládanie v skratke</h2>
+<table><tr><td>OK</td><td>ukáže možnosti, druhé OK potvrdí</td></tr><tr><td>◀ ▶</td><td>posun v čase</td></tr><tr><td>CH + / −</td><td>iná stanica</td></tr><tr><td>Späť</td><td>zoznam staníc</td></tr><tr><td>Zelené</td><td>naživo</td></tr></table>
+</div></section>
+
+<section class="band"><div class="in"><h2>Keď niečo nejde</h2><div class="help">
+<details><summary>Pomocník nevidí televízor</summary><ul><li>Televízor musí byť zapnutý.</li><li>Mobil aj televízor musia byť na rovnakej Wi-Fi, nie na sieti pre hostí.</li><li>V mobile vypni VPN.</li></ul></details>
+<details><summary>Po 1 2 3 4 5 sa nič neotvorí</summary><ul><li>Na televízore musia byť otvorené Aplikácie, nie domovská obrazovka.</li><li>Čísla posielaj z pomocníka (<b>Remote</b>), nie ovládačom.</li><li>Zavri na televízore lištu s číslami, ak je otvorená.</li><li>V Aplikáciách otvor <b>Nastavenia</b> (App Settings) a skús znova.</li></ul></details>
+<details><summary>V políčku Host PC IP už sú nejaké čísla</summary><p>Spadlo tam druhé 1 2 3 4 5. Nič sa nestalo, zmaž ich a napíš adresu.</p></details>
+<details><summary>Pomocník stále píše, že televízor nie je pripravený</summary><ul><li>Skontroluj adresu v Host PC IP. Musí byť presne tá z pomocníka.</li><li>Vytiahni televízor zo zásuvky na minútu a skús znova.</li><li>Mobil mohol dostať inú adresu. Zopakuj krok 2.</li></ul></details>
+<details><summary>Prihlásenie Samsung píše „Access denied“</summary><p>Skús iný prehliadač, napríklad Chrome. Firefox to niekedy blokuje.</p></details>
+<details><summary>Píše „Author certificate not match“</summary><p>Moja TV už bola nainštalovaná z iného zariadenia. Na televízore ju odinštaluj a zopakuj krok 4. Potom sa treba znova prihlásiť.</p></details>
+<details><summary>Windows nechce pomocníka spustiť</summary><p>Blokuje ho ochrana Smart App Control. Nevypínaj ju, na mnohých počítačoch sa už nedá zapnúť späť. Použi radšej mobil s Androidom.</p></details>
+<details><summary>Súbor sa uložil ako .zip</summary><p>Nerozbaľuj ho. Premenuj ho tak, aby sa končil na .wgt.</p></details>
+<details><summary>Vyšla nová verzia, čo teraz?</summary><p>Zopakuj iba krok 4 s novým súborom, z toho istého mobilu alebo počítača. Prihlásenie ostane.</p></details>
+<details><summary>Chcem ju odinštalovať</summary><p>Na televízore: Aplikácie → Nastavenia → Moja TV → Odstrániť.</p></details>
+</div>
+<div class="safe"><h2>Dobré vedieť</h2><p>Moja TV je neoficiálna appka. Nerobí ju Samsung, TeatrO ani flexiTV a treba k nej vlastné predplatné.</p><p>Vyskúšaná je na televízore Samsung Q90R z roku 2019. Na iných by mala ísť, ale overené to nie je.</p></div>
+</div></section>
+
+<script>{
+const $=i=>document.getElementById(i),mem={get(k){try{return localStorage.getItem(k)}catch(e){return null}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}}};
+const pick=w=>{document.body.className=w;for(const x of['android','pc'])$('p-'+x).setAttribute('aria-pressed',x===w);mem.set('from',w)};
+for(const x of['android','pc'])$('p-'+x).onclick=()=>pick(x);
+pick(mem.get('from')==='pc'?'pc':'android');
+for(const i of[1,2,3,4,5]){const c=$('d'+i),s=$('krok'+i),show=()=>s.classList.toggle('ok',c.checked);c.checked=mem.get('d'+i)==='1';show();c.onchange=()=>{mem.set('d'+i,c.checked?'1':'0');show()}}
+}</script></body></html>

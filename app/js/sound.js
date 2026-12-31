@@ -163,13 +163,16 @@
 
         // ---- breaks, in seconds, from places that were heard elsewhere too
 
-        function loud(hits) {
+        // stop: where the recording ends. It goes on for 10 or 15 minutes after the programme, by the station.
+        // The next programme began on time: its jingles do not belong to the commercials before it.
+        function loud(hits, stop) {
+            function over(a, b) { return stop > 0 && b - a > 30 && (Math.abs(a - stop + 900) < 30 || Math.abs(a - stop + 600) < 30); }
             var out = [], last = null;
             for (var a = 0, b; a < hits.length; a = b) {
                 for (b = a; b < hits.length && (hits[b] & 1) === (hits[a] & 1);) b++;
                 if (!(hits[a] & 1) || b - a < 2 * FPS) continue;
                 var from = a / FPS, to = b / FPS;
-                if (last && from - last.to < 100) {
+                if (last && from - last.to < 100 && !over(last.to, from)) {
                     last.to = to;
                     last.sure += to - from;
                     last.parts++;
@@ -197,7 +200,7 @@
             var r;
             if (m.pcm) r = [prints(m.pcm), prints(m.pcm.subarray(HOP / 2))];
             else if (m.mine) heard(m.mine, m.other, m.later, r = m.hits);
-            else r = loud(m.hits);
+            else r = loud(m.hits, m.stop);
             self.postMessage({ id: m.id, result: r, took: Date.now() - began });
         };
         return null;

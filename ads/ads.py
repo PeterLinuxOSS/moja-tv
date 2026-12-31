@@ -318,14 +318,21 @@ def heard(rows, r, later=0, block=96):
     return hits | titles
 
 
-def loud(hits, gap=100, least=75, share=.2):
+def ends(stop):
+    """Where the programme itself may end: a recording goes on for 10 or 15 minutes, by the station."""
+    return [stop - 900, stop - 600] if stop else []
+
+
+def loud(hits, stop=None, gap=100, least=75, share=.2):
     """Breaks from places that were heard elsewhere too."""
     out = []
+    # The next programme began on time: its jingles do not belong to the commercials before it.
+    over = lambda a, b: b - a > 30 and any(abs(a - e) < 30 for e in ends(stop))
     for v, a, b in runs(hits & 1):
         if not v or b - a < 2 * FPS:
             continue
         a, b = a / FPS, b / FPS
-        if out and a - out[-1][1] < gap:
+        if out and a - out[-1][1] < gap and not over(out[-1][1], a):
             out[-1][1] = b
             out[-1][2] += b - a
             out[-1][3] += 1
@@ -336,7 +343,7 @@ def loud(hits, gap=100, least=75, share=.2):
     return [[a, b] for a, b, sure, n in out if b - a >= least and n > 1 and sure >= share * (b - a) and not titles(a, b)]
 
 
-def together(picture, sound, length, hits=None):
+def together(picture, sound, length, hits=None, stop=None):
     """Both see the same breaks: from the first sign of one to the last sign of it.
     Taking a piece of a film for a break is worse than missing a break.
     hits: what was heard elsewhere, when enough is known to tell that there was nothing."""
@@ -346,8 +353,9 @@ def together(picture, sound, length, hits=None):
             continue
         if hits is not None and (hits[int(a * FPS):int(b * FPS)] & 1).mean() < .1:
             continue
-        # Before the first and after the last break another programme with another mark may be on the recording.
-        if (a > 0 and b < length) or b - a < 480:
+        # At both edges of a recording there is another programme, and news have no mark at all: only the sound tells there.
+        # In the middle of a programme on air it is a break that has not ended yet. The last picture is some seconds before the end.
+        if a > 3 and (b < length - 15 or b - a < 480 and not any(a > e - 120 for e in ends(stop)[:1])):
             out.append([a, b])
     out = sorted(out + [list(s) for s in sound])
     joined = []
@@ -367,6 +375,7 @@ class Programme:
         self.lock = threading.Lock()
         self.file = None  # where the sound is once it is saved
         self.found, self.length, self.partial = None, 0, False
+        self.stop = None  # seconds from its start
         self.pictures = {}  # index of the piece: corner
         self.sound = np.zeros((2, 0), np.uint32)  # the second row half a step later
         self.read = 0  # pieces of sound
@@ -486,7 +495,7 @@ def save(name, p):
     if STORE:
         new = path(name) + '.new'
         with open(new, 'wb') as f:
-            np.savez(f, sound=p.sound, read=p.read, group=p.group, at=p.at, length=p.length, mark=p.found is not None, found=np.array(p.found or [], float).reshape(-1, 2))
+            np.savez(f, sound=p.sound, read=p.read, group=p.group, at=p.at, length=p.length, stop=p.stop or 0, mark=p.found is not None, found=np.array(p.found or [], float).reshape(-1, 2))
         os.replace(new, path(name))
         p.file = path(name)
 
@@ -499,6 +508,7 @@ def restore():
                 p = Programme(str(z['group']), int(z['at']))
                 p.read = int(z['read'])
                 p.length = float(z['length']) if 'length' in z.files else z['sound'].shape[-1] / FPS
+                p.stop = float(z['stop']) or None if 'stop' in z.files else None
                 p.found = z['found'].tolist() if 'mark' in z.files and z['mark'] else None
             p.prints, p.file = None, os.path.join(STORE, f)
             known[f[:-4]] = p
@@ -516,14 +526,15 @@ def learn(name, group, at, url):
             save(name, p)
 
 
-def find(name, group, at, url, quick=False):
+def find(name, group, at, url, quick=False, stop=None):
     rec = Recording(url)
     p = programme(name, group, at)
+    p.stop = stop or p.stop
     with p.lock:
         with heavy:
             found = p.look(rec, time.time() + LOOK)
             if quick:
-                return {'ads': together(found or [], [], p.length), 'length': p.length, 'mark': found is not None, 'want': 1, 'partial': p.partial}
+                return {'ads': together(found or [], [], p.length, stop=p.stop), 'length': p.length, 'mark': found is not None, 'want': 1, 'partial': p.partial}
             before = p.read
             p.listen(rec)
             if p.read != before or found != p.found:
@@ -532,10 +543,11 @@ def find(name, group, at, url, quick=False):
         return result(name, p)
 
 
-def again(name):
+def again(name, stop=None):
     with guard:
         p = known[name]
     with p.lock:
+        p.stop = stop or p.stop
         return result(name, p)
 
 
@@ -550,7 +562,7 @@ def result(name, p):
         hits |= heard(mine, o.peek()[0], (o.at - at) / 1000)
     # At night there are other commercials.
     near = sum(abs(o.at - at) < 36 * 3600e3 and 7 <= time.localtime(o.at / 1000).tm_hour <= 22 for o in others)
-    return {'ads': together(found or [], loud(hits), p.length, hits if near >= 3 else None), 'length': p.length, 'mark': found is not None, 'want': max(0, 4 - near), 'partial': p.partial}
+    return {'ads': together(found or [], loud(hits, p.stop), p.length, hits if near >= 3 else None, p.stop), 'length': p.length, 'mark': found is not None, 'want': max(0, 4 - near), 'partial': p.partial}
 
 
 waiting = threading.Semaphore(6)  # more questions at once than a household has
@@ -587,10 +599,11 @@ class Handler(BaseHTTPRequestHandler):
                     print('note:', re.sub(r'[^\w .,:+()/-]', '_', str(l))[:300], flush=True)
                 return self.answer(200, {})
             name = re.sub(r'[^0-9A-Za-z-]', '_', str(b['id']))[:80]
+            stop = (int(b['stop']) - int(b.get('at') or name.split('-')[-1])) / 1000 if b.get('stop') else None
             if self.path == '/again':
-                return self.answer(200, again(name)) if name in known else self.answer(404, {})
+                return self.answer(200, again(name, stop)) if name in known else self.answer(404, {})
             what = name, str(b.get('group', ''))[:20], int(b.get('at') or name.split('-')[-1]), str(b['url'])
-            r = find(*what, quick=b.get('quick') is True) if self.path == '/ads' else learn(*what) or {}
+            r = find(*what, quick=b.get('quick') is True, stop=stop) if self.path == '/ads' else learn(*what) or {}
             print(self.path, name, 'quick' if b.get('quick') else '', len(r.get('ads', [])), 'breaks', round(time.time() - t, 1), 's', flush=True)
             self.answer(200, r)
         except Refused:
