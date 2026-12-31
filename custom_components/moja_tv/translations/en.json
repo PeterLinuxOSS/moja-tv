@@ -10,7 +10,7 @@
         },
         "data_description": {
           "host": "Shown on the television, for example 192.168.1.20",
-          "code": "Six digits, valid while they are on the screen"
+          "code": "Six digits from the screen of the television"
         }
       },
       "reauth_confirm": {
@@ -22,7 +22,7 @@
         },
         "data_description": {
           "host": "Shown on the television",
-          "code": "Six digits, valid while they are on the screen"
+          "code": "Six digits from the screen of the television"
         }
       },
       "reconfigure": {

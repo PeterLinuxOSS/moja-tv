@@ -83,7 +83,7 @@ Home Assistant hovorí priamo s televízorom v domácej sieti, nič ďalšie net
 
 Vypnutá appka sa pri zapnutí alebo pri výbere kanála sama otvorí. Platia tie isté obmedzenia pretáčania ako pri ovládači.
 
-Spojenie je na začiatku **vypnuté**. Kód platí, iba kým je na obrazovke, a po piatich zlých pokusoch sa zmení.
+Spojenie je na začiatku **vypnuté**. Kód platí, kým je na obrazovke, a ešte päť minút potom. Po piatich zlých pokusoch sa zmení.
 Každý príkaz je podpísaný kľúčom, ktorý po sieti nikdy nejde. To, čo sa práve pozerá, šifrované nie je.
 
 ## Zostavenie

@@ -1294,6 +1294,10 @@
                 toast('Home Assistant je spojený.');
             }
             if (shown('menu')) draw();
+        },
+        onRefused: function () {
+            log.write('remote control: a wrong code');
+            toast('Home Assistant poslal zlý kód. Opíš ten, čo je teraz na obrazovke.');
         }
     });
     if (settings.remote) remote.start();

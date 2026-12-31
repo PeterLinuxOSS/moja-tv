@@ -37,19 +37,27 @@
             o.save('remote', kept);
         };
 
-        // The code may be used only while it can be read on the screen.
         r.pair = function (show) {
             show = !!show && on;
             if (show === asking) return;
             asking = show;
             r.code = null;
-            o.api('remotePair', { on: show }).then(function (x) {
-                if (!asking || !show) return;
-                r.code = x.code;
-                r.address = x.address;
-                o.onChange();
-            }).catch(function () { asking = false; });
+            tell();
         };
+
+        // One after another: a late answer must not leave a code on the screen that is no longer good.
+        var telling = Promise.resolve();
+        function tell() {
+            telling = telling.then(function () {
+                var show = asking;
+                return o.api('remotePair', { on: show }).then(function (x) {
+                    if (!asking || !show) return;
+                    r.code = x.code;
+                    r.address = x.address;
+                    o.onChange();
+                });
+            }).catch(function () { asking = false; });
+        }
 
         // Called often: it speaks only when something is different.
         r.push = function () {
@@ -88,10 +96,13 @@
                     asking = false;
                     r.code = null;
                     o.onChange(true);
-                } else if (asking && x.code && x.code !== r.code) {
-                    r.code = x.code;
+                } else if (asking && r.code && x.code !== r.code) {
+                    // Another one after too many wrong tries, or none: the service has started anew.
+                    r.code = x.code || null;
+                    if (!r.code) tell();
                     o.onChange();
                 }
+                if (x.refused) o.onRefused();
                 (x.commands || []).forEach(function (c) {
                     var why;
                     try {

@@ -1,6 +1,6 @@
 'use strict';
 // Remote control from Home Assistant, only when the viewer turned it on in the settings.
-// Pairing: the TV shows a code of six digits while that setting is on the screen. Both sides agree on a key by
+// Pairing: the TV shows a code of six digits while that setting is on the screen; it is good for a few minutes more. Both sides agree on a key by
 // Diffie-Hellman and prove with it that they know the code, so listening on the network gives neither away.
 // Every later request is signed with the key, and so is every answer. What plays is not secret and goes in the open.
 var http = require('http');
@@ -9,6 +9,7 @@ var address = require('./phone').address;
 
 var IDLE = 40000; // the app asks all the time; when it stopped, it was closed
 var HOLD = 20000; // how long a question waits for something new
+var LINGER = 300000; // writing the code down elsewhere takes a while
 var TRIES = 5; // wrong codes, then there is another one
 var WINDOW = 10000; // the numbers of requests are milliseconds; some come out of order
 var GROUP = 'modp14';
@@ -64,7 +65,8 @@ Remote.prototype.ask = function (b) {
             function done() {
                 clearTimeout(timer);
                 self.answer = null;
-                resolve({ commands: self.commands.splice(0), paired: self.paired || undefined, code: self.code || undefined, needs: !self.state });
+                resolve({ commands: self.commands.splice(0), paired: self.paired || undefined, code: self.code || undefined, refused: self.refused || undefined, needs: !self.state });
+                self.refused = 0;
             }
             self.answer = done;
             if (self.commands.length || self.paired || !self.state) done();
@@ -87,10 +89,12 @@ Remote.prototype.show = function (state, channels) {
     this.waiting.splice(0).forEach(function (f) { f(); });
 };
 
-// The code is there only while it can be read on the TV.
+// The code is made for the screen. Who leaves it and comes back finds the same one.
 Remote.prototype.pair = function (on) {
+    var self = this;
+    clearTimeout(this.codeTimer);
     if (!on || !this.options) {
-        this.code = this.dh = null;
+        if (this.code) this.codeTimer = setTimeout(function () { self.code = self.dh = null; }, this.options.linger || LINGER);
         return {};
     }
     if (!this.code) this.fresh();
@@ -112,6 +116,8 @@ Remote.prototype.done = function (id, error) {
 
 Remote.prototype.stop = function () {
     clearTimeout(this.timer);
+    clearTimeout(this.codeTimer);
+    this.refused = 0;
     if (this.server) this.server.close();
     this.server = this.opened = this.state = this.code = this.dh = this.paired = null;
     this.commands = [];
@@ -198,10 +204,9 @@ Remote.prototype.agree = function (b) {
     var secret = crypto.createHash('sha256').update(new Buffer(pad(this.dh.computeSecret(b.public, 'hex', 'hex')), 'hex')).digest();
     var talk = this.code + '|' + b.public + '|' + pad(this.dh.getPublicKey('hex'));
     if (!same(b.proof, mac(secret, 'ha|' + talk))) {
-        if (++this.bad >= TRIES) {
-            this.fresh();
-            if (this.answer) this.answer(); // the screen has to show the new one
-        }
+        if (++this.bad >= TRIES) this.fresh();
+        this.refused = (this.refused || 0) + 1;
+        if (this.answer) this.answer(); // the screen has to tell it, and to show the new code
         throw fail(403, 'CODE');
     }
     var id = crypto.randomBytes(8).toString('hex');

@@ -10,7 +10,7 @@
         },
         "data_description": {
           "host": "Vidíš ju na televízore, napríklad 192.168.1.20",
-          "code": "Šesť číslic, platia, kým ich vidíš na obrazovke"
+          "code": "Šesť číslic z obrazovky televízora"
         }
       },
       "reauth_confirm": {
@@ -22,7 +22,7 @@
         },
         "data_description": {
           "host": "Vidíš ju na televízore",
-          "code": "Šesť číslic, platia, kým ich vidíš na obrazovke"
+          "code": "Šesť číslic z obrazovky televízora"
         }
       },
       "reconfigure": {
