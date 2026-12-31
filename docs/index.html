@@ -58,7 +58,7 @@ details{border-top:1px solid var(--line)}details:last-of-type{border-bottom:1px 
 summary{font-weight:600;padding:15px 4px;min-height:44px;cursor:pointer}
 details p,details ul{padding:0 4px 18px 24px;max-width:66ch}
 .help{margin-top:22px}.safe{margin-top:34px;max-width:66ch}.safe p{margin-top:10px}
-body.android .pc,body.android .win,body.pc .android,body.pc .win,body.win .android,body.win .pc,body.win .helper{display:none}
+body.android .pc,body.android .win,body.pc .android,body.pc .win,body.pc .own,body.win .android,body.win .pc{display:none}
 .app{background:#f2f4f7;color:#10151f;border-radius:12px;overflow:hidden;box-shadow:0 0 0 1px #5b6b80;font-size:16px}.app>b:first-child{display:block;background:#10151f;color:#f2f4f7;padding:9px 16px;font-size:14px}.app>div{padding:22px 20px;display:grid;gap:14px;justify-items:start}.app strong{font-size:21px;line-height:1.2;font-weight:800}.app .bar{width:100%;height:14px;border-radius:7px;background:#d9dee6;overflow:hidden}.app .bar i{display:block;width:72%;height:100%;background:var(--amber)}.app .go{background:var(--amber);border-radius:22px;padding:9px 24px;font-weight:600}
 @media(max-width:760px){.hero .in,.step .in{grid-template-columns:minmax(0,1fr)}.fin td:first-child{width:7em}}
 @media print{*{print-color-adjust:exact;-webkit-print-color-adjust:exact}body{font-size:14px}.band{padding:22px 0}.hero,.fin{padding-left:22px;padding-right:22px}.hero{padding-bottom:0}.step,.fin,.need li,details{break-inside:avoid}.step{padding-left:18px;padding-right:18px}.pick,.done{display:none}h1{font-size:36px}h2{font-size:24px}.hero .in,.step .in{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.phone{width:235px;font-size:13px}.tv{font-size:12px}
@@ -79,53 +79,51 @@ body.android .pc,body.android .win,body.pc .android,body.pc .win,body.win .andro
 <section class="band"><div class="in"><h2>Čo si priprav</h2>
 <ul class="need">
 <li><b>Televízor Samsung</b><span>Smart TV z roku 2017 alebo novší.</span></li>
-<li><b>Počítač s Windows</b><span>Ide to najľahšie. Dá sa aj z mobilu s Androidom.</span></li>
+<li><b>Mobil alebo počítač</b><span>Mobil s Androidom alebo počítač s Windows.</span></li>
 <li><b>Rovnaká Wi-Fi</b><span>Počítač alebo mobil na tej istej sieti ako televízor.</span></li>
-<li><b>Účet Samsung</b><span class="win">Možno ho netreba. Program si ho vypýta, iba keď ho televízor chce.</span><span class="helper">Je zadarmo. <a href="https://account.samsung.com">account.samsung.com</a></span></li>
+<li><b>Účet Samsung</b><span class="own">Možno ho netreba. Program si ho vypýta, iba keď ho televízor chce.</span><span class="pc">Je zadarmo. <a href="https://account.samsung.com">account.samsung.com</a></span></li>
 <li><b>Účet TeatrO alebo flexiTV</b><span>E-mail a heslo, ktorými sa prihlasuješ teraz.</span></li>
-<li class="helper"><b>Súbor Moja TV</b><span><a class="btn" href="https://github.com/PeterLinuxOSS/moja-tv/releases/latest/download/MojaTV.wgt">Stiahnuť Moju TV</a><br>Ulož si ho, nerozbaľuj ho.</span></li>
+<li class="pc"><b>Súbor Moja TV</b><span><a class="btn" href="https://github.com/PeterLinuxOSS/moja-tv/releases/latest/download/MojaTV.wgt">Stiahnuť Moju TV</a><br>Ulož si ho, nerozbaľuj ho.</span></li>
 </ul>
 <h2 class="which" style="margin-top:44px">Z čoho budeš inštalovať?</h2>
-<div class="pick"><button id="p-win" type="button">Počítač s Windows</button><button id="p-android" type="button">Mobil s Androidom</button><button id="p-pc" type="button">Mac alebo Linux</button></div>
+<div class="pick"><button id="p-android" type="button">Mobil s Androidom</button><button id="p-win" type="button">Počítač s Windows</button><button id="p-pc" type="button">Mac, Linux, iná cesta</button></div>
 </div></section>
 
 <section class="band step" id="krok1"><div class="in"><div><h2><span class="num">1</span>Stiahni program</h2>
-<p class="tip win">Moja TV inštalátor. Väčšinu urobí za teba.</p>
-<ol class="win"><li>Na počítači klikni sem:<br><a class="btn" href="https://github.com/PeterLinuxOSS/moja-tv-installer/releases/download/v0.1.0/MojaTV-Instalator.exe">Stiahnuť pre Windows</a></li><li>Otvor stiahnutý súbor. Nič sa neinštaluje.</li><li>Windows ukáže varovanie → <kbd>Ďalšie informácie</kbd> → <kbd>Spustiť aj tak</kbd>.</li><li>Klikni <kbd>Začať</kbd>.</li></ol>
-<p class="tip win"><b>Skúšobná verzia.</b> Na skutočnom televízore ju ešte nikto neskúšal. Keď sa zasekne, choď cez mobil s Androidom alebo cez <a href="#p-pc" id="other">druhý program</a>.</p>
-<p class="tip helper">Pomocník sa volá Apps2Samsung. Je zadarmo a pošle appku do televízora.</p>
-<ol class="android"><li>Na mobile ťukni sem:<br><a class="btn" href="https://github.com/Apps2Samsung/Apps2Samsung/releases/download/v3.3.1/Apps2Samsung-v3.3.1-android.apk">Stiahnuť pre Android</a></li><li>Otvor stiahnutý súbor.</li><li>Mobil sa spýta na <b>neznáme aplikácie</b> → povoľ.</li><li>Ťukni <b>Inštalovať</b> a pomocníka otvor.</li></ol>
-<div class="pc both"><ol><li>Na počítači klikni sem:<br><a class="btn" href="https://github.com/Apps2Samsung/Apps2Samsung/releases/download/v3.3.1/Apps2Samsung-v3.3.1-win-x64.msi">Apps2Samsung pre Windows</a><br><a class="btn" href="https://github.com/Apps2Samsung/Apps2Samsung/releases/latest">Mac alebo Linux</a></li><li>Otvor stiahnutý súbor a nainštaluj ho.</li><li>Spusti <b>Apps2Samsung</b>.</li></ol></div>
+<p class="tip own">Moja TV inštalátor. Väčšinu urobí za teba.</p>
+<ol class="win"><li>Na počítači klikni sem:<br><a class="btn" href="https://github.com/PeterLinuxOSS/moja-tv-installer/releases/download/v0.2.0/MojaTV-Instalator.exe">Stiahnuť pre Windows</a></li><li>Otvor stiahnutý súbor. Nič sa neinštaluje.</li><li>Windows ukáže varovanie → <kbd>Ďalšie informácie</kbd> → <kbd>Spustiť aj tak</kbd>.</li><li>Klikni <kbd>Začať</kbd>.</li></ol>
+<p class="tip own"><b>Skúšobná verzia.</b> Na skutočnom televízore ju ešte nikto neskúšal. Keď sa zasekne, skús <a href="#p-pc" id="other">inú cestu</a>.</p>
+<p class="tip pc">Pomocník sa volá Apps2Samsung. Je zadarmo a pošle appku do televízora.</p>
+<ol class="android"><li>Na mobile ťukni sem:<br><a class="btn" href="https://github.com/PeterLinuxOSS/moja-tv-installer/releases/download/v0.2.0/MojaTV.apk">Stiahnuť pre Android</a></li><li>Otvor stiahnutý súbor.</li><li>Mobil sa spýta na <b>neznáme aplikácie</b> → povoľ.</li><li>Ťukni <b>Inštalovať</b> → <b>Otvoriť</b> → <kbd>Začať</kbd>.</li></ol>
+<div class="pc both"><ol><li>Stiahni si Apps2Samsung:<br><a class="btn" href="https://github.com/Apps2Samsung/Apps2Samsung/releases/download/v3.3.1/Apps2Samsung-v3.3.1-win-x64.msi">Windows</a> <a class="btn" href="https://github.com/Apps2Samsung/Apps2Samsung/releases/download/v3.3.1/Apps2Samsung-v3.3.1-android.apk">Android</a> <a class="btn" href="https://github.com/Apps2Samsung/Apps2Samsung/releases/latest">Mac alebo Linux</a></li><li>Otvor stiahnutý súbor a nainštaluj ho.</li><li>Spusti <b>Apps2Samsung</b>.</li></ol></div>
 <label class="done"><input type="checkbox" id="d1">Mám to</label></div>
-<div class="app win" aria-hidden="true"><b>Moja TV inštalátor</b><div><strong>Dáme Moju TV do tvojho televízora</strong><span>Zapni televízor a pripoj ho na Wi-Fi.</span><span class="go">Začať</span></div></div>
-<div class="phone helper" aria-hidden="true"><div><div class="set"><b>Samsung TV</b><br>● Developer Mode is off</div><div class="row hit"><b>Fix Developer Mode</b><small>toto ťukneš v ďalšom kroku</small></div><div class="row">Search apps</div></div></div>
+<div class="app own" aria-hidden="true"><b>Moja TV inštalátor</b><div><strong>Dáme Moju TV do tvojho televízora</strong><span>Zapni televízor a pripoj ho na Wi-Fi.</span><span class="go">Začať</span></div></div>
+<div class="phone pc" aria-hidden="true"><div><div class="set"><b>Samsung TV</b><br>● Developer Mode is off</div><div class="row hit"><b>Fix Developer Mode</b><small>toto ťukneš v ďalšom kroku</small></div><div class="row">Search apps</div></div></div>
 </div></section>
 
 <section class="band step" id="krok2"><div class="in"><div><h2><span class="num">2</span>Odomkni televízor</h2>
-<ol class="win"><li>V programe klikni na <b>svoj televízor</b>.</li><li>Na televízore potvrď <b>Povoliť</b> (Allow).</li><li>Ovládačom stlač <b>Domov</b> → <b>Aplikácie</b> (Apps).</li><li>Program otvorí na televízore okienko → prepni na <b>On</b>.</li><li>Do <b>Host PC IP</b> napíš adresu, ktorú ukáže program → <b>OK</b>.</li></ol>
-<ol class="android"><li>V pomocníkovi ťukni <kbd>Fix Developer Mode</kbd>.<br>Zapíš si <b>adresu</b>, napríklad 192.168.1.25.</li><li>Na televízore stlač <b>Domov</b> → <b>Aplikácie</b> (Apps).</li><li>V pomocníkovi otvor dole <kbd>Remote</kbd>.<br>Mobil je teraz ovládač.</li><li>Na televízore potvrď <b>Povoliť</b> (Allow).</li><li>Ťukni <kbd>123</kbd> a potom <b>1 2 3 4 5</b>.</li><li>Na televízore sa otvorí okienko → prepni na <b>On</b>.</li><li>Do <b>Host PC IP</b> napíš tú adresu → <b>OK</b>.</li></ol>
-<div class="pc both"><ol><li>V pomocníkovi ťukni <kbd>Fix Developer Mode</kbd>.<br>Zapíš si <b>adresu</b>, napríklad 192.168.1.25.</li><li>Na televízore stlač <b>Domov</b> → <b>Aplikácie</b> (Apps).</li><li>V programe otvor <kbd>Remote</kbd>.<br>Počítač je teraz ovládač.</li><li>Na televízore potvrď <b>Povoliť</b> (Allow).</li><li>Na klávesnici stlač <b>1 2 3 4 5</b>.</li><li>Na televízore sa otvorí okienko → prepni na <b>On</b>.</li><li>Do <b>Host PC IP</b> napíš tú adresu → <b>OK</b>.</li></ol></div>
-<p class="tip helper">Prečo nie ovládačom od televízora? Na niektorých televízoroch ním okienko neotvoríš.<br>Ak má tvoj ovládač skutočné čísla, skús najprv ten.</p>
+<ol class="own"><li>V programe vyber <b>svoj televízor</b>.</li><li>Na televízore potvrď <b>Povoliť</b> (Allow).</li><li>Ovládačom stlač <b>Domov</b> → <b>Aplikácie</b> (Apps).</li><li>Program otvorí na televízore okienko → prepni na <b>On</b>.</li><li>Do <b>Host PC IP</b> napíš adresu, ktorú ukáže program → <b>OK</b>.</li></ol>
+<div class="pc both"><ol><li>V pomocníkovi ťukni <kbd>Fix Developer Mode</kbd>.<br>Zapíš si <b>adresu</b>, napríklad 192.168.1.25.</li><li>Na televízore stlač <b>Domov</b> → <b>Aplikácie</b> (Apps).</li><li>V pomocníkovi otvor <kbd>Remote</kbd>.<br>Z neho ovládaš televízor.</li><li>Na televízore potvrď <b>Povoliť</b> (Allow).</li><li>Na klávesnici stlač <b>1 2 3 4 5</b>.<br>V mobile ťukni <kbd>123</kbd> a potom čísla.</li><li>Na televízore sa otvorí okienko → prepni na <b>On</b>.</li><li>Do <b>Host PC IP</b> napíš tú adresu → <b>OK</b>.</li></ol></div>
+<p class="tip pc">Prečo nie ovládačom od televízora? Na niektorých televízoroch ním okienko neotvoríš.<br>Ak má tvoj ovládač skutočné čísla, skús najprv ten.</p>
 <label class="done"><input type="checkbox" id="d2">Mám to</label></div>
-<div class="pair" aria-hidden="true"><div class="phone helper"><div><div class="set"><b>Remote</b><br>● Samsung TV</div><div class="row hit"><b>123</b><span class="keys" style="margin-top:8px"><i>1</i><i>2</i><i>3</i><i>4</i><i>5</i></span></div></div></div>
+<div class="pair" aria-hidden="true"><div class="phone pc"><div><div class="set"><b>Remote</b><br>● Samsung TV</div><div class="row hit"><b>123</b><span class="keys" style="margin-top:8px"><i>1</i><i>2</i><i>3</i><i>4</i><i>5</i></span></div></div></div>
 <div><div class="tv"><div><div class="dlg"><b>Developer mode</b><div><span>Developer mode</span><span class="on">On</span></div><div><span>Host PC IP</span><span class="ip">192.168.1.25</span></div></div></div></div><div class="stand"></div></div></div>
 </div></section>
 
 <section class="band step" id="krok3"><div class="in"><div><h2><span class="num">3</span>Reštartuj televízor</h2>
-<ol><li><b>Podrž</b> vypínač na ovládači.</li><li>Drž ho, kým sa neukáže logo Samsung.</li><li class="win">Program sám zistí, že televízor je späť.</li><li class="helper">V pomocníkovi musí svietiť <kbd>Ready</kbd>.</li></ol>
+<ol><li><b>Podrž</b> vypínač na ovládači.</li><li>Drž ho, kým sa neukáže logo Samsung.</li><li class="own">Program sám zistí, že televízor je späť.</li><li class="pc">V pomocníkovi musí svietiť <kbd>Ready</kbd>.</li></ol>
 <p class="tip">Nejde to? Vytiahni televízor zo zásuvky na 30 sekúnd.<br>Obyčajné vypnutie ovládačom nestačí.</p>
 <label class="done"><input type="checkbox" id="d3">Mám to</label></div>
 <div aria-hidden="true"><div class="tv"><div style="background:#000"><b style="font-size:1.9em;letter-spacing:.06em">SAMSUNG</b><span>teraz pusti vypínač</span></div></div><div class="stand"></div></div>
 </div></section>
 
 <section class="band step" id="krok4"><div class="in"><div><h2><span class="num">4</span>Pošli Moju TV</h2>
-<ol class="win"><li>Program Moju TV <b>sám stiahne a nainštaluje</b>.</li><li>Televízor nechaj zapnutý.</li><li>Keď si vypýta účet <b>Samsung</b>, prihlás sa.</li><li>Počkaj na <b>Hotovo, je tam!</b></li></ol>
-<ol class="android"><li>V pomocníkovi zíď <b>úplne dole</b>.</li><li>Ťukni <kbd>WGT / TPK</kbd>.</li><li>Vyber súbor <b>MojaTV</b>.</li><li>Prvýkrát sa prihlás účtom <b>Samsung</b>.</li><li>Počkaj na <kbd>Installation successful</kbd>.</li></ol>
-<div class="pc both"><ol><li>V programe klikni <kbd>Install a file…</kbd>.</li><li>Vyber súbor <b>MojaTV</b>.</li><li>Prvýkrát sa prihlás účtom <b>Samsung</b>.</li><li>Počkaj na <kbd>Installation successful</kbd>.</li></ol></div>
+<ol class="own"><li>Program Moju TV <b>sám stiahne a nainštaluje</b>.</li><li>Televízor nechaj zapnutý.</li><li>Keď si vypýta účet <b>Samsung</b>, prihlás sa.</li><li>Počkaj na <b>Hotovo, je tam!</b></li></ol>
+<div class="pc both"><ol><li>V pomocníkovi klikni <kbd>Install a file…</kbd>.<br>V mobile je to úplne dole: <kbd>WGT / TPK</kbd>.</li><li>Vyber súbor <b>MojaTV</b>.</li><li>Prvýkrát sa prihlás účtom <b>Samsung</b>.</li><li>Počkaj na <kbd>Installation successful</kbd>.</li></ol></div>
 <p class="tip">Tu patrí účet <b>Samsung</b>, nie TeatrO.<br>Televízor nechaj zapnutý.</p>
 <label class="done"><input type="checkbox" id="d4">Mám to</label></div>
-<div class="app win" aria-hidden="true"><b>Moja TV inštalátor</b><div><strong>Inštalujem Moju TV</strong><div class="bar"><i></i></div><span>Posielam do televízora</span></div></div>
-<div class="phone helper" aria-hidden="true"><div><div class="set"><b>Samsung TV</b><br>● Ready to install</div><div class="row hit"><b>WGT / TPK</b><small>Install a .wgt or .tpk file</small></div><div class="go">Installation successful</div></div></div>
+<div class="app own" aria-hidden="true"><b>Moja TV inštalátor</b><div><strong>Inštalujem Moju TV</strong><div class="bar"><i></i></div><span>Posielam do televízora</span></div></div>
+<div class="phone pc" aria-hidden="true"><div><div class="set"><b>Samsung TV</b><br>● Ready to install</div><div class="row hit"><b>WGT / TPK</b><small>Install a .wgt or .tpk file</small></div><div class="go">Installation successful</div></div></div>
 </div></section>
 
 <section class="band step" id="krok5"><div class="in"><div><h2><span class="num">5</span>Prihlás sa a pozeraj</h2>
@@ -140,12 +138,14 @@ body.android .pc,body.android .win,body.pc .android,body.pc .win,body.win .andro
 
 <section class="band"><div class="in"><h2>Keď niečo nejde</h2><div class="help">
 <details><summary>Program nevidí televízor</summary><ul><li>Televízor musí byť zapnutý.</li><li>Počítač alebo mobil musí byť na rovnakej Wi-Fi, nie na sieti pre hostí.</li><li>Vypni VPN.</li></ul></details>
-<details><summary>Po 1 2 3 4 5 sa nič neotvorí</summary><ul><li>Na televízore musia byť otvorené Aplikácie, nie domovská obrazovka.</li><li>Čísla posielaj z pomocníka (<b>Remote</b>), nie ovládačom.</li><li>Zavri na televízore lištu s číslami, ak je otvorená.</li><li>V Aplikáciách otvor <b>Nastavenia</b> (App Settings) a skús znova.</li></ul></details>
+<details><summary>Po 1 2 3 4 5 sa nič neotvorí</summary><ul><li>Na televízore musia byť otvorené Aplikácie, nie domovská obrazovka.</li><li>Čísla posiela program, nie ty ovládačom. Ťukni <b>Okienko nevidím</b> a pošle ich znova.</li><li>Zavri na televízore lištu s číslami, ak je otvorená.</li><li>V Aplikáciách otvor <b>Nastavenia</b> (App Settings) a skús znova.</li></ul></details>
 <details><summary>V políčku Host PC IP už sú nejaké čísla</summary><p>Spadlo tam druhé 1 2 3 4 5. Nič sa nestalo, zmaž ich a napíš adresu.</p></details>
-<details><summary>Pomocník stále píše, že televízor nie je pripravený</summary><ul><li>Skontroluj adresu v Host PC IP. Musí byť presne tá z pomocníka.</li><li>Vytiahni televízor zo zásuvky na minútu a skús znova.</li><li>Mobil mohol dostať inú adresu. Zopakuj krok 2.</li></ul></details>
+<details><summary>Program stále píše, že televízor nie je pripravený</summary><ul><li>Skontroluj adresu v Host PC IP. Musí byť presne tá z programu.</li><li>Vytiahni televízor zo zásuvky na minútu a skús znova.</li><li>Mobil mohol dostať inú adresu. Zopakuj krok 2.</li></ul></details>
 <details><summary>Prihlásenie Samsung píše „Access denied“</summary><p>Skús iný prehliadač, napríklad Chrome. Firefox to niekedy blokuje.</p></details>
 <details><summary>Píše „Author certificate not match“</summary><p>Moja TV už bola nainštalovaná z iného zariadenia. Na televízore ju odinštaluj a zopakuj krok 4. Potom sa treba znova prihlásiť.</p></details>
 <details><summary>Windows nechce program spustiť</summary><ul><li>Modré okno: <b>Ďalšie informácie</b> → <b>Spustiť aj tak</b>. Program nie je podpísaný.</li><li>Smart App Control: nevypínaj ho, na mnohých počítačoch sa už nedá zapnúť späť. Použi radšej mobil s Androidom.</li></ul></details>
+<details><summary>Mobil pred inštaláciou varuje</summary><p>Appka nie je z Obchodu Play, preto sa mobil pýta. Stiahni ju iba odtiaľto. Ochranu Play nevypínaj. Keď ju mobil nepustí, použi počítač.</p></details>
+<details><summary>Prihlásenie cez Google nejde</summary><p>V mobile sa prihlás do účtu Samsung e-mailom a heslom. Heslo si vytvoríš na account.samsung.com cez <b>Zabudnuté heslo</b>.</p></details>
 <details><summary>Súbor sa uložil ako .zip</summary><p>Nerozbaľuj ho. Premenuj ho tak, aby sa končil na .wgt.</p></details>
 <details><summary>Vyšla nová verzia, čo teraz?</summary><p>Nič. Appka si ju od verzie 1.8.0 stiahne sama a zapne pri ďalšom otvorení. Staršiu verziu treba raz prepísať: zopakuj krok 4.</p></details>
 <details><summary>Chcem ju odinštalovať</summary><p>Na televízore: Aplikácie → Nastavenia → Moja TV → Odstrániť.</p></details>
@@ -155,7 +155,7 @@ body.android .pc,body.android .win,body.pc .android,body.pc .win,body.win .andro
 
 <script>{
 const $=i=>document.getElementById(i),mem={get(k){try{return localStorage.getItem(k)}catch(e){return null}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}}};
-const all=['win','android','pc'];
+const all=['android','win','pc'];
 const pick=w=>{document.body.className=w;for(const x of all)$('p-'+x).setAttribute('aria-pressed',x===w);mem.set('from',w)};
 for(const x of all)$('p-'+x).onclick=()=>pick(x);
 $('other').onclick=()=>pick('pc');
