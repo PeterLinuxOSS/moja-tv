@@ -51,7 +51,9 @@ Reklama, ktorá ešte beží naživo, sa pretočiť nedá. Appka vtedy ponúkne 
 
 ## Inštalácia
 
-**Najjednoduchšie, z mobilu alebo počítača:** [obrázkový návod](https://peterlinuxoss.github.io/moja-tv/) krok za krokom, aj [na tlač](docs/navod.pdf).
+**Pre Windows:** [Moja TV inštalátor](https://github.com/PeterLinuxOSS/moja-tv-installer/releases/download/v0.1.0/MojaTV-Instalator.exe) (skúšobná verzia, [zdrojový kód](https://github.com/PeterLinuxOSS/moja-tv-installer))
+
+**Najjednoduchšie, z mobilu alebo počítača:** [obrázkový návod](https://peterlinuxoss.github.io/moja-tv/) krok za krokom, aj na tlač: [z počítača](docs/navod.pdf), [z mobilu](docs/navod-mobil.pdf).
 
 Najnovšia appka: [MojaTV.wgt](https://github.com/PeterLinuxOSS/moja-tv/releases/latest/download/MojaTV.wgt)
 
