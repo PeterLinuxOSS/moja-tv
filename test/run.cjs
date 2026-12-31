@@ -3,6 +3,6 @@ const { stream } = require('./mock.cjs'), { spawn } = require('child_process'), 
 (async () => {
     const ff = stream(); while (!fs.existsSync(path.join(__dirname, 'hls/live.m3u8'))) await new Promise(r => setTimeout(r, 200));
     await new Promise(r => setTimeout(r, 5000));
-    const codes = await Promise.all((process.argv[2] || 'ABCDEF').split('').map(p => new Promise(done => { let o = ''; const c = spawn(process.execPath, ['--no-deprecation', path.join(__dirname, 'e2e.cjs'), p]); c.stdout.on('data', d => o += d); c.stderr.on('data', d => o += d); c.on('close', x => { console.log('--- part ' + p + ' ' + Math.round(process.uptime()) + ' s' + '\n' + o); done(x); }); })));
+    const codes = await Promise.all((process.argv[2] || 'ABCDEFGHIJ').split('').map(p => new Promise(done => { let o = ''; const c = spawn(process.execPath, ['--no-deprecation', path.join(__dirname, 'e2e.cjs'), p]); c.stdout.on('data', d => o += d); c.stderr.on('data', d => o += d); c.on('close', x => { console.log('--- part ' + p + ' ' + Math.round(process.uptime()) + ' s' + '\n' + o); done(x); }); })));
     ff.kill(); process.exit(codes.some(Boolean) ? 1 : 0);
 })();

@@ -34,6 +34,7 @@
         this.note = options.note || function () {}; // (text, problem), for finding out what went wrong
         this.player.onNote = this.note;
         this.waits = []; // when the picture had to wait for data
+        this.any = false; // the player may always choose a poorer picture
         this.anyUntil = 0; // until then the player may take a poorer picture
     }
 
@@ -114,7 +115,7 @@
         this.timer('watch', function () { self.problem('start'); }, START_LIMIT);
         // One second in: a programme starts where the one before it ends.
         // Every fourth try takes the server's own list, in case ours is what does not open.
-        var ask = { channel: this.channel.id, all: this.now() < this.anyUntil, plain: this.attempt % 4 === 3 };
+        var ask = { channel: this.channel.id, all: this.any || this.now() < this.anyUntil, plain: this.attempt % 4 === 3 };
         if (this.at) ask.at = this.at + 1000;
         this.api(this.at ? 'archive' : 'session', ask).then(function (s) {
             if (run !== self.run) {
@@ -245,8 +246,10 @@
 
     Keeper.prototype.ended = function () {
         if (!this.archive) return this.problem('ended');
-        if (this.at > this.now() - 35000) return this.play(this.channel);
-        // The list of a programme still on air ends where it was at opening. A finished one that ends twice
+        // The list of a programme still on air ends where it was at opening. This close behind the broadcast
+        // it would have to be opened again every half a minute: better to go on live.
+        if (this.at > this.now() - 60000) return this.play(this.channel);
+        // A finished one that ends twice
         // at the same place has nothing more to show.
         var again = this.archive.stop < this.now() && Math.abs(this.at - this.endedAt) < 5000;
         this.endedAt = this.at;

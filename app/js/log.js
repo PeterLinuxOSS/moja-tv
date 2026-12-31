@@ -15,7 +15,10 @@
         this.trail = [];
         this.recent = {}; // text: { at, more }
         this.lost = 0;
-        this.off = false;
+        this.off = false; // no computer at home
+        this.none = false; // the same, for the settings
+        this.quiet = false; // the viewer does not want it
+        this.fine = false; // the last lines arrived
         this.busy = false;
     }
 
@@ -32,7 +35,7 @@
 
     // The same line again within a minute is only counted; a failed call is the same however long it took.
     Log.prototype.write = function (text) {
-        if (this.off) return;
+        if (this.off || this.quiet) return;
         var now = this.now();
         text = clean(text);
         var same = /^api /.test(text) ? text.replace(/\d+ ms$/, '') : text;
@@ -65,13 +68,14 @@
         this.lost = 0;
         this.send(lost ? ['(' + lost + ' older lines lost)'].concat(part) : part).then(function (r) {
             self.busy = false;
+            self.fine = true;
             if (r && r.off) {
-                self.off = true;
+                self.off = self.none = true;
                 self.lines = [];
                 self.trail = [];
             } else if (self.lines.length) self.soon(500);
         }, function () {
-            self.busy = false;
+            self.busy = self.fine = false;
             self.lines = part.concat(self.lines);
             self.lost += lost + Math.max(0, self.lines.length - KEEP);
             self.lines = self.lines.slice(-KEEP);

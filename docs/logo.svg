@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <!-- A television in the shape of a P. -->
+  <rect width="512" height="512" fill="#ffb020"/>
+  <path d="M136 98h240a56 56 0 0 1 56 56v118a56 56 0 0 1-56 56H188v64a28 28 0 0 1-28 28h-52a28 28 0 0 1-28-28V154a56 56 0 0 1 56-56z" fill="#10151f"/>
+  <path d="M222 157a13 13 0 0 1 20-11l101 56a13 13 0 0 1 0 22l-101 56a13 13 0 0 1-20-11z" fill="#f2f4f7"/>
+</svg>

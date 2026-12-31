@@ -30,27 +30,51 @@
     <span id="bar-stop"></span>
   </div>
   <div id="bar-buttons" class="hidden"></div>
-  <div class="bar-foot"><span id="bar-help"></span><span id="bar-next"></span></div>
+  <div class="bar-foot"><span class="keys" id="bar-help"></span><span id="bar-next"></span></div>
 </div>
 
 <div id="skip" class="hidden"><b id="skip-key">OK</b><span id="skip-text"></span></div>
 
 <div id="menu" class="hidden">
-  <div id="cats"></div>
-  <div id="list"><div id="rows"></div></div>
+  <div id="window"></div>
+  <div id="side">
+    <div id="brand"><img src="icon.png" alt="">Peter TV</div>
+    <div id="cats"></div>
+    <div id="pages"></div>
+  </div>
+  <div id="list"><div id="rows"></div>
+    <svg id="remote" class="hidden" viewBox="0 0 860 940" width="860" height="940">
+      <rect x="335" y="20" width="190" height="900" rx="95" fill="#1b2433" stroke="#3b4a60" stroke-width="3"/>
+      <circle cx="430" cy="92" r="22" fill="#2b3850"/>
+      <g fill="#2b3850"><circle cx="380" cy="190" r="26"/><circle cx="480" cy="190" r="26"/></g>
+      <circle cx="430" cy="345" r="82" fill="#2b3850"/><circle cx="430" cy="345" r="40" fill="#ffb020"/>
+      <g fill="#f2f4f7"><path d="M430 272l12 14h-24zM430 418l12-14h-24zM357 345l14-12v24zM503 345l-14-12v24z"/></g>
+      <g fill="#2b3850"><circle cx="372" cy="500" r="28"/><circle cx="430" cy="530" r="28"/><circle cx="488" cy="500" r="28"/><rect x="358" y="610" width="46" height="140" rx="23"/><rect x="456" y="610" width="46" height="140" rx="23"/></g>
+      <g fill="none" stroke="#f2f4f7" stroke-width="4"><path d="M382 508c0-14-20-14-20-2M362 494v12h12"/><path d="M482 490v20M494 490v20"/></g>
+      <g fill="#f2f4f7" font-size="19" text-anchor="middle"><text x="380" y="197">123</text><text x="479" y="687">CH</text></g>
+      <g fill="none" stroke="#5b6b80" stroke-width="3"><path d="M352 190H290M418 280L330 270H290M344 500H290M470 345H570M512 330L540 230H570M516 500H570M502 680H570"/></g>
+      <g fill="#f2f4f7" font-size="29" font-weight="bold"><g text-anchor="end"><text x="274" y="180">Číslo kanála</text><text x="274" y="264">▲ ▼ lišta</text><text x="274" y="494">Späť</text></g><text x="586" y="224">◀ ▶ posun v čase</text><text x="586" y="339">OK = možnosti</text><text x="586" y="494">Pauza</text><text x="586" y="674">Iný kanál</text></g>
+      <g fill="#a9b4c4" font-size="24"><g text-anchor="end"><text x="274" y="212">dá sa písať priamo</text><text x="274" y="296">čas a možnosti</text><text x="274" y="526">skryje lištu,</text><text x="274" y="556">potom otvorí kanály</text></g><text x="586" y="256">podrž = rýchlejšie</text><text x="586" y="371">pri reklame</text><text x="586" y="401">ju pretočí</text><text x="586" y="526">a pokračovanie</text><text x="586" y="706">v programoch iný deň</text></g>
+    </svg>
+  </div>
   <div id="detail">
+    <p id="d-playing"></p>
     <h2 id="d-title"></h2>
     <p id="d-time"></p>
     <p id="d-about"></p>
     <p id="d-next"></p>
-    <div class="keys" id="keys-list"><span><b>OK</b> naživo</span><span><b>▶</b> programy a archív</span><span><b>◀</b> skupiny</span><span><b>Žlté</b> obľúbený</span><span><b>Červené</b> odhlásiť</span></div>
-    <div class="keys hidden" id="keys-past"><span><b>OK</b> pustiť od začiatku</span><span><b>CH ▲▼</b> iný deň</span><span><b>◀</b> kanály</span></div>
+    <div class="keys" id="keys"></div>
   </div>
 </div>
 
 <form id="signin" class="hidden" autocomplete="off">
-  <h1>Peter TV</h1>
+  <h1><img src="icon.png" alt="">Peter TV</h1>
   <p>Prihlás sa účtom, ktorý používaš vo flexiTV alebo TeatrO.</p>
+  <div id="phone" class="hidden">
+    <div id="qr"></div>
+    <b>Prihlás sa telefónom</b>
+    <p>Naskenuj kód fotoaparátom. Telefón musí byť na rovnakej Wi-Fi ako televízor.</p>
+  </div>
   <input id="user" type="email" placeholder="E-mail" autocomplete="off">
   <input id="pass" type="password" placeholder="Heslo" autocomplete="off">
   <label id="keep" tabindex="0"><i></i>Zapamätať na tejto TV</label>
@@ -58,12 +82,14 @@
   <p id="signin-error"></p>
 </form>
 
-<div id="leave" class="hidden"><p>Ukončiť Peter TV?</p><span><b>OK</b> áno</span><span><b>Späť</b> pozerať ďalej</span></div>
+<div id="leave" class="hidden"><p id="leave-text"></p><div class="keys" id="leave-keys"></div></div>
 
 <script src="$WEBAPIS/webapis/webapis.js"></script>
 <script src="js/api.js"></script>
 <script src="js/player.js"></script>
 <script src="js/log.js"></script>
+<script src="js/qr.js"></script>
+<script src="js/settings.js"></script>
 <script src="js/keeper.js"></script>
 <script src="js/app.js"></script>
 </body>

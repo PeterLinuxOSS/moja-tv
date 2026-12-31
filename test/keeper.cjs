@@ -3,7 +3,7 @@ const Keeper = require('../app/js/keeper.js'), assert = require('assert');
 const HOUR = 3600e3, MIN = 60e3, T0 = Date.UTC(2026, 11, 31, 12);
 function world(options) {
     const w = { now: T0, timers: [], log: [], states: [], open: new Set(), n: 0, skip: true, pos: 0, on: false, end: Infinity, stop: 3 * HOUR, ...options };
-    const player = w.player = { patient: true, open(u, at) { w.pos = at || 0; w.on = true; w.log.push('open'); }, close() { w.on = false; }, pause() { w.on = false; }, resume() { w.on = true; }, seek(ms) { w.pos = ms; w.on = true; w.log.push('seek'); }, position: () => w.pos };
+    const player = w.player = { patient: true, open(u, at) { w.pos = at || 0; w.on = true; w.last = w.air && w.k.archive ? w.now - 15e3 - w.k.archive.start : Infinity; w.log.push('open'); }, close() { w.on = false; }, pause() { w.on = false; }, resume() { w.on = true; }, seek(ms) { w.pos = ms; w.on = true; w.log.push('seek'); }, position: () => w.pos };
     const api = (name, b) => {
         w.log.push(name);
         if (name === 'expire') { w.open.delete(b.id); return Promise.resolve({}); }
@@ -18,7 +18,7 @@ function world(options) {
     w.run = async ms => { // half a second at a time
         for (const until = w.now + ms; w.now < until;) {
             w.now += 500; await w.settle();
-            if (w.on) { if (w.pos >= w.end) { w.on = false; player.onEnded(); } else { w.pos += 500; player.onProgress(); } }
+            if (w.on) { if (w.pos >= Math.min(w.end, w.last || Infinity)) { w.on = false; player.onEnded(); } else { w.pos += 500; player.onProgress(); } }
             w.timers.filter(t => t.at <= w.now).forEach(t => { if (w.timers.includes(t)) { w.timers = w.timers.filter(x => x !== t); t.f(); } });
             await w.settle();
         }
@@ -37,6 +37,8 @@ const ch = { id: 1, days: 14 }, tests = {
     'live paused for long goes on where it stood': async () => { const w = world(); w.k.play(ch); await w.run(MIN); w.k.pause(); const p = w.k.time(); await w.run(40 * MIN); w.k.resume(); await w.run(3000); assert.ok(Math.abs(w.k.time() - p) < 5000); },
     'a recording shorter than it says moves on': async () => { const w = world({ end: 60 * MIN }); w.k.play(ch, T0 - 4 * HOUR); await w.run(62 * MIN); assert.ok(w.states.includes('ended')); assert.ok(w.log.filter(x => x === 'archive').length < 5); },
     'a programme on air: a jump past the copy opens a new one': async () => { const w = world(); w.now = T0 + HOUR; w.k.play(ch, T0 + 30 * MIN); await w.run(12 * MIN); const n = w.n; w.k.seek(T0 + 65 * MIN); await w.run(3000); assert.equal(w.n, n + 1); assert.ok(Math.abs(w.k.time() - T0 - 65 * MIN) < 5000); w.k.seek(T0 + 40 * MIN); await w.run(3000); assert.equal(w.n, n + 1); },
+    'half a minute behind: ends live, not in one opening after another': async () => { const w = world({ air: true }); w.now = T0 + HOUR; w.k.play(ch); await w.run(MIN); w.k.seek(w.k.time() - 30e3); await w.run(3000); assert.ok(w.k.at); await w.run(3 * MIN); assert.ok(!w.k.at && w.k.current === 'playing'); assert.equal(w.n, 3); },
+    'some minutes behind: opened again where it ended, nothing left out': async () => { const w = world({ air: true }); w.now = T0 + HOUR; w.k.play(ch, T0 + 55 * MIN); await w.run(30 * MIN); assert.ok(w.k.at); assert.ok(w.k.time() > T0 + 84 * MIN); assert.ok(w.n < 10, 'opened ' + w.n); },
     'gathering data is not taken for a dead stream': async () => { const w = world(); w.k.play(ch); await w.run(MIN); w.on = false; w.player.onBuffering(); await w.run(15e3); assert.equal(w.n, 1); assert.equal(w.k.current, 'gathering'); w.on = true; await w.run(5000); assert.equal(w.n, 1); assert.equal(w.k.current, 'playing'); },
     'gathering that leads nowhere opens it anew': async () => { const w = world(); w.k.play(ch); await w.run(MIN); w.on = false; w.player.onBuffering(); await w.run(24e3); assert.equal(w.n, 2); await w.run(3000); assert.equal(w.k.current, 'playing'); },
     'a dead stream without a word is opened anew soon': async () => { const w = world(); w.k.play(ch); await w.run(MIN); w.on = false; await w.run(10e3); assert.equal(w.n, 2); },

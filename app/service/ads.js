@@ -111,6 +111,8 @@ Ads.prototype.look = function (channel, start, group, epg) {
                 it.step++;
                 return {
                     ads: x.ads.map(function (a) { return [r.start + a[0] * 1000, r.start + a[1] * 1000]; }),
+                    until: x.length > 0 ? r.start + x.length * 1000 : 0, // how far the recording reached
+                    stop: r.stop,
                     more: taught && x.want > 0 || x.partial === true
                 };
             }).then(function (x) { return r.done().then(function () { return x; }); }, function (e) { return r.done().then(function () { throw e; }); });

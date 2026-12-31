@@ -35,7 +35,7 @@
             } catch (e) { // then the default
                 this.onNote('setBufferingParam ' + e.name);
             }
-            av.setDisplayRect(0, 0, 1920, 1080);
+            this.rect();
             av.setDisplayMethod('PLAYER_DISPLAY_MODE_LETTER_BOX');
             av.prepareAsync(function () {
                 if (run !== self.run) return;
@@ -73,6 +73,20 @@
             try {
                 webapis.avplay.close();
             } catch (e2) { /* nothing was open */ }
+        }
+    };
+    // In the window of the menu, or over the whole screen. The same place as #window in app.css.
+    var WINDOW = [1230, 60, 624, 351];
+    TvPlayer.prototype.small = function (on) {
+        this.inWindow = on;
+        if (this.active) this.rect();
+    };
+    TvPlayer.prototype.rect = function () {
+        var r = this.inWindow ? WINDOW : [0, 0, 1920, 1080];
+        try {
+            webapis.avplay.setDisplayRect(r[0], r[1], r[2], r[3]);
+        } catch (e) {
+            this.onNote('setDisplayRect ' + e.name); // the picture stays as it was
         }
     };
     TvPlayer.prototype.position = function () { return this.last || 0; };
@@ -118,6 +132,14 @@
             }
         } catch (e) { /* not known yet */ }
         return 0;
+    };
+    // For the log: what the TV says about the picture, as it is.
+    TvPlayer.prototype.about = function () {
+        try {
+            return JSON.stringify(webapis.avplay.getCurrentStreamInfo().filter(function (i) { return i.type === 'VIDEO'; })).slice(0, 250);
+        } catch (e) {
+            return e.name;
+        }
     };
     TvPlayer.prototype.pause = function () {
         try {
@@ -174,6 +196,7 @@
         this.video.removeAttribute('src');
         this.video.load();
     };
+    PagePlayer.prototype.small = function (on) { this.video.classList.toggle('small', on); };
     PagePlayer.prototype.position = function () { return this.video.currentTime * 1000; };
     PagePlayer.prototype.height = function () { return this.video.videoHeight; };
     PagePlayer.prototype.seek = function (ms) {

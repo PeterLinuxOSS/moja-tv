@@ -1,3 +1,5 @@
+<img src="docs/logo.svg" width="96" alt="">
+
 # Peter TV
 
 Neoficiálna appka pre televízory **Samsung (Tizen)**: živé vysielanie a archív televízie **TeatrO / flexiTV**.
@@ -7,6 +9,9 @@ Neoficiálna appka pre televízory **Samsung (Tizen)**: živé vysielanie a arch
 
 ![Zoznam kanálov](docs/kanaly.png)
 ![Archív s vyznačenou reklamou](docs/reklamy.png)
+![Nastavenia](docs/nastavenia.png)
+![Ovládanie](docs/ovladanie.png)
+![Prihlásenie telefónom](docs/prihlasenie.png)
 
 *Obrázky sú z testovacieho servera s vymyslenými programami.*
 
@@ -16,21 +21,31 @@ Neoficiálna appka pre televízory **Samsung (Tizen)**: živé vysielanie a arch
 |---|---|
 | Živé vysielanie | vždy najlepší obraz; na slabej linke si TV vyberie sama |
 | Archív | časová os, pretáčanie, pokračovanie tam, kde divák skončil |
+| Menu | obraz beží ďalej v okne; nastavenia, prehľad tlačidiel, informácie o appke |
 | Výpadky | stream sa obnoví sám, bez zásahu diváka |
 | Reklamy v archíve | pásma na časovej osi a tlačidlo na pretočenie (voliteľné, treba počítač doma) |
 
 Pri staniciach, ktoré nedovoľujú pretáčať dopredu, platí ich obmedzenie aj tu.
 Výnimkou je pretočenie celej reklamy.
 
+## Prihlásenie
+
+Na obrazovke prihlásenia je QR kód. Telefón cez neho otvorí stránku **priamo z televízora**, e-mail a heslo sa píšu v telefóne.
+Funguje iba v domácej sieti a iba kým je prihlásenie otvorené. Údaje sú šifrované kľúčom, ktorý je len v QR kóde.
+Dá sa prihlásiť aj ovládačom.
+
 ## Ovládanie
 
 | Tlačidlo | Čo robí |
 |---|---|
-| OK | naživo zoznam kanálov, v archíve pauza, počas reklamy ju pretočí |
-| ◀ ▶ | pretáčanie, podržaním zrýchli |
-| ▼ | v archíve ďalšie možnosti |
-| CH + / − | ďalší kanál |
+| OK | ukáže možnosti, druhé OK urobí to zvýraznené; počas reklamy ju pretočí |
+| ◀ ▶ | posun v čase, podržaním zrýchli; tesne za vysielaním ▶ vráti naživo |
+| ▲ ▼ | lišta s časom a možnosťami |
+| CH + / − | iný kanál |
+| Zelené | naživo |
 | Späť | skryje lištu → zoznam kanálov → ukončenie |
+
+Reklama, ktorá ešte beží naživo, sa pretočiť nedá. Appka vtedy ponúkne prechod naživo.
 
 ## Inštalácia
 
@@ -41,8 +56,8 @@ Výnimkou je pretočenie celej reklamy.
 4. Nainštalovať:
 
 ```
-tizen package -t wgt -s <profil> -- PeterTV-1.3.6.wgt
-tizen install -n PeterTV-1.3.6.wgt -t <televízor>
+tizen package -t wgt -s <profil> -- PeterTV-1.4.0.wgt
+tizen install -n PeterTV-1.4.0.wgt -t <televízor>
 ```
 
 Skúšané na jedinom televízore: Samsung Q90R (2019), Tizen 5.0.
@@ -96,6 +111,7 @@ Testy (treba `ffmpeg`, Playwright a Edge alebo Chrome):
 ```
 node test/keeper.cjs
 node test/log.cjs
+node test/phone.cjs
 PW=<cesta k playwright> BROWSER_EXE=<cesta k prehliadaču> node test/run.cjs
 TV=1 PW=… BROWSER_EXE=… node test/fuzz.cjs 1,2,3
 ```

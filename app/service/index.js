@@ -1,6 +1,6 @@
 'use strict';
 // Background part of the app: talks to the TV platform for the screen part.
-// It listens only inside the TV.
+// It listens only inside the TV; phone.js opens a page for the home network while somebody signs in.
 var http = require('http');
 var fs = require('fs');
 var path = require('path');
@@ -8,9 +8,10 @@ var Platform = require('./platform').Platform;
 var Lists = require('./lists').Lists;
 var Web = require('./web').Web;
 var Ads = require('./ads').Ads;
+var Phone = require('./phone').Phone;
 
 var PORT = 8391;
-var VERSION = '1.3.6';
+var VERSION = '1.4.0';
 var server = null;
 
 // home.json, made by whoever builds the app: { "ads": { "host": "192.168.1.10", "port": 8112 } }
@@ -29,12 +30,14 @@ function start(options) {
         allowed: ['tv.flexitv.sk', 'ucet.flexi.sk'],
         streams: ['cdn.flexitv.sk'],
         ads: home().ads,
+        phone: process.platform === 'linux' && { port: 8392 }, // on the TV; a computer only tries the app
         // The certificate list of Node.js 4 is too old for these servers.
         ca: fs.readFileSync(path.join(__dirname, 'ca.pem'), 'utf8').split(/(?=-----BEGIN)/)
     };
     var platform = new Platform(options);
     var lists = new Lists(new Web({ allowed: options.streams, insecure: options.insecure, ca: options.ca }));
     var ads = new Ads(options.ads, platform);
+    var phone = new Phone(options.phone);
     // plain: the server's own list, for a player that cannot open ours.
     function prepare(s, b, close) {
         if (b.plain) return s;
@@ -68,6 +71,11 @@ function start(options) {
         },
         login: function (b) {
             return platform.login(String(b.username || ''), String(b.password || ''), String(b.serial || '')).then(function () { return {}; });
+        },
+        phone: function (b) {
+            if (!b.stop) return phone.ask();
+            phone.stop();
+            return {};
         },
         logout: function () { return platform.logout().then(function () { return {}; }); },
         channels: function () { return platform.channels(); },

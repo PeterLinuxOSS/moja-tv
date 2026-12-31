@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="sk">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Peter TV: prihlásenie</title>
+<style>
+* { box-sizing: border-box; }
+body { max-width: 440px; margin: 0 auto; padding: 32px 22px; font: 18px/1.45 system-ui, sans-serif; color: #f2f4f7; background: #10151f; }
+svg { display: block; width: 64px; height: 64px; border-radius: 14px; }
+h1 { margin: 18px 0 4px; font-size: 28px; }
+p { margin: 0 0 22px; color: #a9b4c4; }
+label { display: block; margin-bottom: 16px; }
+input, button { display: block; width: 100%; height: 56px; margin-top: 6px; padding: 0 16px; font: inherit; color: #f2f4f7; background: #1f2a3b; border: 2px solid #3b4a60; border-radius: 12px; }
+input:focus, button:focus { outline: 3px solid #ffb020; outline-offset: 1px; }
+button { margin-top: 24px; font-weight: bold; color: #10151f; background: #ffb020; border-color: #ffb020; }
+button:disabled { opacity: .6; }
+#say { min-height: 54px; margin-top: 18px; color: #f2f4f7; font-weight: bold; }
+</style>
+</head>
+<body>
+<svg viewBox="0 0 512 512" aria-hidden="true"><rect width="512" height="512" fill="#ffb020"/><path d="M136 98h240a56 56 0 0 1 56 56v118a56 56 0 0 1-56 56H188v64a28 28 0 0 1-28 28h-52a28 28 0 0 1-28-28V154a56 56 0 0 1 56-56z" fill="#10151f"/><path d="M222 157a13 13 0 0 1 20-11l101 56a13 13 0 0 1 0 22l-101 56a13 13 0 0 1-20-11z" fill="#f2f4f7"/></svg>
+<h1>Prihlásenie na TV</h1>
+<p>Účet, ktorý používaš vo flexiTV alebo TeatrO. Údaje idú šifrované priamo do tvojho televízora.</p>
+<form id="f">
+  <label>E-mail<input id="u" type="email" autocomplete="username" required></label>
+  <label>Heslo<input id="p" type="password" autocomplete="current-password" required></label>
+  <button id="b">Prihlásiť televízor</button>
+</form>
+<p id="say" role="status"></p>
+<script>
+(function () {
+    'use strict';
+    var key = location.hash.slice(1), say = document.getElementById('say'), button = document.getElementById('b');
+    // The browser's own cryptography is not offered to pages without HTTPS.
+    var K = [], H = [];
+    (function () {
+        function part(x) { return (x - Math.floor(x)) * 4294967296 | 0; }
+        for (var n = 2; K.length < 64; n++) {
+            for (var i = 2, prime = true; i * i <= n; i++) if (n % i === 0) prime = false;
+            if (!prime) continue;
+            if (H.length < 8) H.push(part(Math.sqrt(n)));
+            K.push(part(Math.cbrt(n)));
+        }
+    })();
+    function sha(text) { // text of plain ASCII only -> bytes
+        var w = [], l = text.length, i, h = H.slice();
+        for (i = 0; i < l; i++) w[i >> 2] |= text.charCodeAt(i) << 24 - i % 4 * 8;
+        w[l >> 2] |= 128 << 24 - l % 4 * 8;
+        var size = ((l + 8 >> 6) + 1) * 16;
+        w[size - 1] = l * 8;
+        function r(x, n) { return x >>> n | x << 32 - n; }
+        for (var at = 0; at < size; at += 16) {
+            var m = [], s = h.slice();
+            for (i = 0; i < 64; i++) {
+                if (i < 16) m[i] = w[at + i] | 0;
+                else {
+                    var x = m[i - 15], y = m[i - 2];
+                    m[i] = (r(x, 7) ^ r(x, 18) ^ x >>> 3) + m[i - 7] + (r(y, 17) ^ r(y, 19) ^ y >>> 10) + m[i - 16] | 0;
+                }
+                var a = s[0], e = s[4];
+                var t = (r(e, 6) ^ r(e, 11) ^ r(e, 25)) + (e & s[5] ^ ~e & s[6]) + s[7] + K[i] + m[i] | 0;
+                var q = (r(a, 2) ^ r(a, 13) ^ r(a, 22)) + (a & s[1] ^ a & s[2] ^ s[1] & s[2]) | 0;
+                s = [t + q | 0, a, s[1], s[2], s[3] + t | 0, e, s[5], s[6]];
+            }
+            for (i = 0; i < 8; i++) h[i] = h[i] + s[i] | 0;
+        }
+        var out = [];
+        for (i = 0; i < 32; i++) out.push(h[i >> 2] >>> 24 - i % 4 * 8 & 255);
+        return out;
+    }
+    function hex(bytes) { return Array.prototype.map.call(bytes, function (b) { return ('0' + b.toString(16)).slice(-2); }).join(''); }
+    if (!/^[0-9a-f]{32}$/.test(key)) {
+        button.disabled = true;
+        say.textContent = 'Naskenuj prosím QR kód z televízora znova.';
+    }
+    document.getElementById('f').addEventListener('submit', function (ev) {
+        ev.preventDefault();
+        var n = hex(crypto.getRandomValues(new Uint8Array(16)));
+        var text = unescape(encodeURIComponent(JSON.stringify({ username: document.getElementById('u').value.trim(), password: document.getElementById('p').value })));
+        for (var data = [], i = 0, pad; i < text.length; i++) {
+            if (i % 32 === 0) pad = sha(key + '|e|' + n + '|' + i / 32);
+            data.push(text.charCodeAt(i) ^ pad[i % 32]);
+        }
+        var c = hex(data), start = key + '|m|';
+        button.disabled = true;
+        say.textContent = 'Posielam…';
+        fetch('/send', { method: 'POST', body: JSON.stringify({ n: n, c: c, m: hex(sha(start + hex(sha(start + n + '|' + c)))) }) }).then(function (r) {
+            say.textContent = r.ok ? 'Odoslané. Pozri sa na televízor.' : 'Tento QR kód už neplatí. Naskenuj nový z televízora.';
+        }, function () {
+            say.textContent = 'Televízor neodpovedá. Je telefón na tej istej Wi-Fi a TV na obrazovke prihlásenia?';
+        }).then(function () { button.disabled = false; });
+    });
+})();
+</script>
+</body>
+</html>

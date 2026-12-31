@@ -11,6 +11,21 @@
             return other;
         }
     }
+    // [['OK', 'potvrdiť'], ...] as keys of the remote with what they do.
+    function hints(id, list) {
+        var text = JSON.stringify(list);
+        if ($(id).getAttribute('data-keys') === text) return;
+        $(id).setAttribute('data-keys', text);
+        $(id).innerHTML = '';
+        list.forEach(function (h) {
+            var span = document.createElement('span');
+            var key = document.createElement('b');
+            key.textContent = h[0];
+            span.appendChild(key);
+            span.appendChild(document.createTextNode(h[1]));
+            $(id).appendChild(span);
+        });
+    }
     function save(key, v) { localStorage.setItem(key, JSON.stringify(v)); }
     function hm(ms) {
         var d = new Date(ms);
@@ -36,9 +51,11 @@
     var column = 'channels'; // of the list: groups, channels or programmes
     var DAY = 86400000;
     var DAYS = ['Nedeľa', 'Pondelok', 'Utorok', 'Streda', 'Štvrtok', 'Piatok', 'Sobota'];
+    var about = {};
     var past = null; // the programmes column: { channel, list, from, to, picked }
     var days = {}; // programmes by EPG id and day
 
+    var settings = createSettings(load, save);
     var player = createPlayer();
     // The last hundred programmes: [[key, milliseconds from the start], ...], the newest at the end.
     var places = {
@@ -54,10 +71,15 @@
     };
     var log = new Log({ send: function (lines) { return api('note', { lines: lines }); } });
     var keeper = new Keeper({ api: guarded, player: player, onState: onState, places: places, programmeEnd: programmeEnd, note: note });
+    keeper.any = settings.quality === 'auto';
+    log.quiet = !settings.log;
+
+    // The player does not always know; the list of the stream does.
+    function height() { return player.height() || keeper.session && keeper.session.height || 0; }
 
     // problem: with the last keys and states, for finding out how it came to it.
     function note(text, problem) {
-        log.write((playing ? playing.name : '-') + (keeper.at ? ' archive ' + hm(keeper.at) : ' live') + ' ' + player.height() + 'p: ' + text);
+        log.write((playing ? playing.name : '-') + (keeper.at ? ' archive ' + hm(keeper.at) : ' live') + ' ' + height() + 'p: ' + text);
         if (problem) log.write('before it: ' + log.steps());
     }
     window.addEventListener('error', function (e) {
@@ -120,7 +142,9 @@
         start: 'Obraz neprišiel včas.'
     };
 
-    function notice(title, text) {
+    // still: nothing is being loaded.
+    function notice(title, text, still) {
+        $('notice').classList.toggle('still', !!still);
         show('notice', !!title);
         $('notice-title').textContent = title || '';
         $('notice-text').textContent = text || '';
@@ -142,6 +166,9 @@
         toastTimer = setTimeout(show, 4000, 'toast', false);
     }
 
+    var cameFrom = null; // the channel, while its archive plays
+    var liveText = null;
+    var described = false;
     var told; // the session whose limit was shown
     var openingTimer;
     function onState(s) {
@@ -149,13 +176,21 @@
         screenSaver(s.name === 'paused' || s.name === 'stopped' || s.name === 'signin');
         clearTimeout(openingTimer);
         show('paused', s.name === 'paused');
-        if (s.name === 'paused') showBar();
+        if (s.name === 'paused' && !shown('menu')) openButtons();
         if (s.name === 'playing' && s.reason === 'on') notice();
         else if (s.name === 'playing') {
             notice();
             if (!shown('menu')) showBar();
             needBreaks();
             var a = keeper.archive;
+            if (player.about && !described) setTimeout(function () {
+                if (keeper.playing && !player.height()) log.write('height not known: ' + player.about());
+            }, 10000);
+            described = true;
+            // Caught up with the broadcast, by a jump or by itself.
+            if (!a && cameFrom === s.channel.id) toast(liveText || 'Si naživo.');
+            liveText = null;
+            cameFrom = a ? s.channel.id : null;
             if (a && keeper.from && a.id !== told) {
                 toast('Pokračujem od ' + hm(keeper.from) + '. Od začiatku: ▼');
                 keeper.from = null;
@@ -179,7 +214,7 @@
             watch(playing, s.reason); // on to the next programme, as on air
             if (open) {
                 show('bar', false);
-                show('menu', true);
+                showMenu(true);
             }
         } else if (s.name === 'signin') {
             signIn('Prihlásenie už neplatí. Prihlás sa znova.');
@@ -193,7 +228,7 @@
     function signIn(error) {
         keeper.stop();
         notice();
-        show('menu', false);
+        showMenu(false);
         show('bar', false);
         show('signin', true);
         $('signin-error').textContent = error || '';
@@ -201,11 +236,53 @@
         $('pass').value = '';
         // On a computer the app is only being tried, so do not offer to store the password there.
         $('keep').classList.toggle('yes', !!window.tizen);
-        $('user').focus();
+        phoneUrl = null;
+        askPhone();
+    }
+
+    // ---- signing in from a phone: a QR code leads to a page of this TV
+
+    var phoneUrl = null, phoneTimer;
+
+    function askPhone() {
+        clearTimeout(phoneTimer);
+        if (!shown('signin')) return;
+        api('phone').then(function (r) {
+            if (!shown('signin')) return api('phone', { stop: true });
+            showPhone(r.url);
+            if (r.account && !$('go').disabled) {
+                $('user').value = r.account.username;
+                $('pass').value = r.account.password;
+                sendAccount();
+            }
+            if (r.url) phoneTimer = setTimeout(askPhone, 1500);
+        }).catch(function () {
+            showPhone();
+            phoneTimer = setTimeout(askPhone, 10000);
+        });
+    }
+
+    function showPhone(url) {
+        var first = phoneUrl === null;
+        if (phoneUrl === (url || '')) return;
+        phoneUrl = url || '';
+        show('phone', !!url);
+        $('signin').classList.toggle('with-phone', !!url);
+        if (url) {
+            var dots = '';
+            qr(url).forEach(function (row, y) {
+                row.forEach(function (dark, x) { if (dark) dots += 'M' + x + ' ' + y + 'h1v1h-1z'; });
+            });
+            $('qr').innerHTML = '<svg viewBox="-4 -4 41 41" width="410" height="410" shape-rendering="crispEdges"><path d="' + dots + '"/></svg>';
+        } else if (first) $('user').focus(); // with the code there, the keyboard of the TV would only cover it
     }
 
     $('signin').addEventListener('submit', function (ev) {
         ev.preventDefault();
+        sendAccount();
+    });
+
+    function sendAccount() {
         var a = { username: $('user').value.trim(), password: $('pass').value, serial: serial() };
         if (!a.username || !a.password || $('go').disabled) return;
         $('go').disabled = true;
@@ -217,6 +294,8 @@
             else localStorage.removeItem('account');
             $('pass').value = '';
             show('signin', false);
+            clearTimeout(phoneTimer);
+            api('phone', { stop: true }).catch(function () {});
             return begin();
         }).catch(function (e) {
             $('signin-error').textContent = e.code === 'BADLOGIN' ? 'Nesprávny e-mail alebo heslo.'
@@ -226,7 +305,7 @@
             $('go').disabled = false;
             $('go').textContent = 'Prihlásiť';
         });
-    });
+    }
     $('keep').addEventListener('click', function () { $('keep').classList.toggle('yes'); });
 
     function signOut() {
@@ -277,7 +356,7 @@
         buttons = null;
         playing = channel;
         save('last', channel.id);
-        show('menu', false);
+        showMenu(false);
         showBar();
         keeper.play(channel, at, null, back);
     }
@@ -383,15 +462,17 @@
 
     // growing: still on air, so ask again now and then.
     function wantBreaks(start, session, growing) {
-        if (!playing || !AD_STATIONS.test(playing.name)) return;
+        if (!playing || !settings.ads || !AD_STATIONS.test(playing.name)) return;
         var key = playing.id + '-' + start;
         var was = breaks[key];
-        var old = was && was.state === 'done' && growing && Date.now() - was.asked > 300000;
+        // Close behind the broadcast every new break matters soon, the end of one that was still on even sooner.
+        var wait = was && was.near ? 40000 : keeper.at > Date.now() - 600000 ? 120000 : 300000;
+        var old = was && was.state === 'done' && growing && Date.now() - was.asked > wait;
         var again = was && was.state === 'failed' && (was.session !== session || Date.now() - was.asked > 60000);
         if (was && !old && !again) return;
         var keys = Object.keys(breaks);
         if (keys.length > 30) delete breaks[keys[0]];
-        breaks[key] = { session: session, list: was ? was.list : [], state: old ? 'better' : 'searching', asked: Date.now() };
+        breaks[key] = { session: session, list: was ? was.list : [], until: was ? was.until : 0, stop: was ? was.stop : 0, state: old ? 'better' : 'searching', asked: Date.now() };
         askBreaks(breaks[key], playing, { channel: playing.id, start: start, epg: playing.epg, group: /joj/i.test(playing.name) ? 'joj' : 'markiza' });
     }
 
@@ -399,6 +480,8 @@
     function askBreaks(mine, channel, what) {
         api('ads', what).then(function (r) {
             mine.list = r.ads;
+            mine.until = r.until || 0;
+            mine.stop = r.stop || 0;
             mine.state = !r.more ? 'done' : r.ads.length ? 'better' : 'searching';
             if (r.more && keeper.archive && playing === channel) askBreaks(mine, channel, what);
             else if (r.more) mine.state = 'failed'; // the viewer is elsewhere; goes on when they come back
@@ -407,19 +490,25 @@
         });
     }
 
+    // The end of the last break is only as far as the recording was, when the break is still on air.
+    function openEnd(known, b) { return known.until > 0 && known.until < known.stop - 30000 && Date.now() < known.stop + 900000 && b[1] > known.until - 20000; }
+
     // Recordings overlap, each goes on a quarter of an hour into the next programme: put together what is known.
     function breaksBetween(from, to) {
         var all = [];
+        if (!settings.ads) return all;
         Object.keys(breaks).forEach(function (key) {
             if (playing && key.split('-')[0] === String(playing.id)) {
-                breaks[key].list.forEach(function (b) { if (b[1] > from && b[0] < to) all.push([b[0], b[1]]); });
+                breaks[key].list.forEach(function (b) { if (b[1] > from && b[0] < to) all.push([b[0], b[1], openEnd(breaks[key], b) && breaks[key]]); });
             }
         });
         all.sort(function (x, y) { return x[0] - y[0]; });
         return all.reduce(function (out, b) {
             var last = out[out.length - 1];
-            if (last && b[0] <= last[1] + 5000) last[1] = Math.max(last[1], b[1]);
-            else out.push(b);
+            if (last && b[0] <= last[1] + 5000) {
+                if (b[1] >= last[1]) last[2] = b[2];
+                last[1] = Math.max(last[1], b[1]);
+            } else out.push(b);
             return out;
         }, []);
     }
@@ -441,12 +530,13 @@
             if (at >= b[0] && at < b[1]) here = b;
         });
         $('bar-ad').className = here ? 'on' : '';
-        $('bar-ad').textContent = here ? 'Reklama do ' + hm(here[1]) + (mine && mine.state === 'done' ? '' : ' (spresňujem)') : mine && mine.state === 'searching' ? 'Hľadám reklamy…' : '';
+        $('bar-ad').textContent = here ? here[2] ? 'Reklama' : 'Reklama do ' + hm(here[1]) + (mine && mine.state === 'done' ? '' : ' (spresňujem)') : mine && mine.state === 'searching' ? 'Hľadám reklamy…' : '';
     }
 
     // ---- the button in the corner while a break is on
 
     var skipTo = null; // the end of the break, when it was on air already
+    var skipLive = false; // the break is on air right now: skipping it means going live
     var breakSeen = null, breakSince = 0;
 
     function fillSkip() {
@@ -455,6 +545,7 @@
         var here = a && playing && !seekTo && !shown('menu') && !shown('leave') &&
             (keeper.playing || keeper.paused) && breaksBetween(at + 3000, at + 1000)[0];
         skipTo = null;
+        skipLive = false;
         if (!here) {
             breakSeen = null;
             return show('skip', false);
@@ -465,15 +556,26 @@
         }
         var left = Math.max(0, Math.round((here[1] - at) / 1000));
         var time = Math.floor(left / 60) + ':' + ('0' + left % 60).slice(-2);
-        if (keeper.reach(here[1], true).limit !== 'live') skipTo = here[1];
-        $('skip').classList.toggle('locked', !skipTo);
-        $('skip-text').textContent = skipTo ? 'Pretočiť reklamu  ' + time : 'Reklama ešte ' + time;
+        var open = here[2];
+        if (open) {
+            // Known up to now: it goes on live. Known only up to some time ago: it may have ended since, so ask first.
+            open.near = true;
+            if (Date.now() - open.until < 90000) skipLive = true;
+            else needBreaks();
+        } else if (keeper.reach(here[1], true).limit === 'live') skipLive = true;
+        else skipTo = here[1];
+        $('skip').classList.toggle('locked', !skipTo && !skipLive);
+        $('skip-text').textContent = skipTo ? 'Pretočiť reklamu  ' + time : skipLive ? 'Reklama ešte beží: prejsť naživo' : 'Reklama, hľadám jej koniec…';
         // Where OK does something else, the corner must not promise it; the row of buttons then has its own.
-        show('skip', !buttons && !keeper.paused && (!!skipTo || shown('bar') || Date.now() - breakSince < 8000));
+        show('skip', !buttons && !keeper.paused && (!!skipTo || skipLive || shown('bar') || Date.now() - breakSince < 8000));
     }
 
     function skipBreak() {
         var to = skipTo;
+        if (skipLive) {
+            liveText = 'Si naživo, reklama ešte beží.';
+            return watch(playing);
+        }
         if (!to) return; // the break ended meanwhile
         show('skip', false);
         cancelSeek();
@@ -491,10 +593,11 @@
         $('bar-name').textContent = playing.name;
         if ($('bar-logo').getAttribute('src') !== playing.logo) $('bar-logo').src = playing.logo || '';
         $('bar-title').textContent = p ? p.title : 'Bez programu';
-        $('bar-when').textContent = at ? dayName(at) : 'Naživo';
-        $('bar-when').className = at ? '' : 'live';
-        var height = keeper.playing ? player.height() : 0;
-        $('bar-quality').textContent = height ? QUALITY[height] || height + 'p' : '';
+        var toLive = !at || !!seekTo && keeper.reach(seekTo).limit === 'live';
+        $('bar-when').textContent = toLive ? 'Naživo' : behind(at) || dayName(at);
+        $('bar-when').className = toLive ? 'live' : '';
+        var tall = keeper.playing ? height() : 0;
+        $('bar-quality').textContent = tall ? QUALITY[tall] || tall + 'p' : '';
         fillBreaks(p, at);
         $('bar-start').textContent = p ? hm(p.start) : '';
         $('bar-stop').textContent = p ? hm(p.stop) : '';
@@ -506,14 +609,22 @@
         $('bar-time').textContent = at ? hm(at) + ':' + ('0' + new Date(at).getSeconds()).slice(-2) + (seekTo ? '  (' + away(seekTo - seekFrom) + ')' : '') : '';
         $('bar').classList.toggle('seeking', !!seekTo);
         $('bar-next').textContent = c.next ? 'Potom ' + hm(c.next.start) + '  ' + c.next.title : '';
-        $('bar-help').textContent = buttons ? '◀ ▶ výber · OK potvrdiť · Späť skryje' :
-            seekTo ? 'Podržaním zrýchliš · OK hneď · Späť zruší' :
-            skipTo && !keeper.paused ? '◀ ▶ pretáčanie · OK pretočí reklamu · ▼ ďalšie možnosti' :
-            keeper.paused ? 'OK pokračovať · ▼ ďalšie možnosti' :
-            at ? '◀ ▶ pretáčanie · OK pauza · ▼ ďalšie možnosti' :
-            playing.days ? '◀ späť v čase · ▶ ďalšie možnosti · OK kanály' : 'OK kanály';
+        hints('bar-help', buttons ? [['◀ ▶', 'vybrať'], ['OK', 'potvrdiť'], ['Späť', 'skryť']] :
+            seekTo ? [['◀ ▶', 'podrž a ide rýchlejšie'], ['OK', toLive ? 'naživo hneď' : 'skočiť hneď'], ['Späť', 'zrušiť']] :
+            keeper.paused ? [['OK', 'pokračovať'], ['▼', 'možnosti']] :
+            skipTo || skipLive ? [['OK', skipTo ? 'pretočiť reklamu' : 'prejsť naživo'], ['◀ ▶', 'posun v čase'], ['▼', 'možnosti']] :
+            at ? [['OK', 'možnosti'], ['◀ ▶', 'posun v čase'], ['Späť', 'programy']] :
+            [['OK', 'možnosti'], ['CH', 'iný kanál']].concat(playing.days ? [['◀', 'späť v čase']] : [], [['Späť', 'kanály']]));
         $('clock').textContent = hm(Date.now());
         fillButtons(at);
+    }
+
+    // How far behind the broadcast, while the programme is still on air.
+    function behind(at) {
+        var a = keeper.archive;
+        if (seekTo || !a || a.stop < Date.now()) return '';
+        var s = Math.max(0, Math.round((Date.now() - 20000 - at) / 1000));
+        return s >= 3600 ? '' : (s < 60 ? Math.ceil(s / 10) * 10 + ' s' : Math.round(s / 60) + ' min') + ' za živým vysielaním';
     }
 
     function away(ms) {
@@ -540,9 +651,13 @@
                 watch(playing, stop && stop < Date.now() - 35000 ? stop : null);
             }]);
         }
-        if (playing.days) list.push(['Všetky programy', function () { openMenu(true); }]);
-        list.push(['Kanály', openMenu]);
         if (past) list.push(['Naživo', function () { watch(playing); }]);
+        // Live, the list of channels is what one wants most; in the archive it is the pause.
+        var ways = [['Kanály', openMenu]];
+        if (playing.days) ways.push(['Programy', function () { openMenu(true); }]);
+        if (past) return list.concat(ways.reverse());
+        list = ways.concat(list);
+        list.push(['Pauza', pause, 'pause']);
         return list;
     }
 
@@ -568,7 +683,7 @@
         if (seekTo) return;
         fillSkip();
         // Fixed now: a break that begins later must not change what OK does.
-        buttons = { name: skipTo ? 'Pretočiť reklamu' : 'pause' };
+        buttons = { name: keeper.paused ? 'pause' : skipTo ? 'Pretočiť reklamu' : skipLive ? 'Naživo' : keeper.at || keeper.paused ? 'pause' : 'Kanály' };
         showBar();
     }
 
@@ -639,9 +754,10 @@
         buttons = null;
         show('bar', false);
         column = 'channels';
+        page = null;
         if (groups[group].list.indexOf(playing) < 0) group = 0;
         picked = Math.max(0, groups[group].list.indexOf(playing));
-        show('menu', true);
+        showMenu(true);
         if (programmes === true) openPast(playing, keeper.at);
         else draw();
     }
@@ -739,6 +855,7 @@
         $('d-time').textContent = x ? dayName(x.start) + '  ' + hm(x.start) + ' – ' + hm(x.stop) : '';
         $('d-about').textContent = x ? x.about : '';
         $('d-next').textContent = !x || canPlay(x) ? '' : x.start > Date.now() ? 'Ešte sa nevysielal.' : 'Nie je v archíve.';
+        hints('keys', (x && canPlay(x) ? [['OK', 'pustiť']] : []).concat([['CH ▲ ▼', 'iný deň'], ['◀', 'kanály']]));
         $('cats').innerHTML = '';
         var name = document.createElement('div');
         name.textContent = p.channel.name;
@@ -769,7 +886,7 @@
         } else if (k === KEY.OK) {
             var c = p.list[p.picked];
             var on = keeper.archive && playing === p.channel && keeper.current === 'playing' && current(playing, keeper.time()).now;
-            if (on && c && on.start === c.start) return show('menu', false); // it is playing already
+            if (on && c && on.start === c.start) return showMenu(false); // it is playing already
             if (c && canPlay(c)) return watch(p.channel, c.start, true);
             if (c && c.start <= Date.now() && c.stop > Date.now()) return watch(p.channel);
             return;
@@ -807,10 +924,14 @@
         if (!seekTo || now - lastPress > 250) held = now;
         lastPress = now;
         var hold = now - held;
-        var size = big ? 60 : hold > 5000 ? 120 : hold > 3000 ? 60 : hold > 1200 ? 30 : keeper.at ? 10 : 30;
+        var size = big ? 60 : hold > 5000 ? 120 : Math.max(settings.step, hold > 3000 ? 60 : hold > 1200 || !keeper.at ? 30 : 10);
         if (!seekTo) seekFrom = keeper.time();
         var to = keeper.reach((seekTo || seekFrom) + direction * size * 1000);
-        if (to.limit === 'forward') toast('Táto stanica dovoľuje pretočiť dopredu iba po miesto, ktoré si už videl.');
+        if (to.limit === 'forward') {
+            // Going live is always allowed. Close behind it that is what ▶ is for; from further back only on purpose.
+            if (to.at < now - 90000) toast('Táto stanica púšťa dopredu iba po miesto, ktoré si už videl. Zelené tlačidlo = naživo.');
+            else if (to.at < (seekTo || seekFrom) + 2000) to = { at: now, limit: 'live' };
+        }
         seekTo = to.at;
         buttons = null;
         showBar();
@@ -819,13 +940,17 @@
     }
 
     // The rows around the picked one. Only those on screen exist: hundreds of logos at once are too much for the TV.
+    // The picked one stays in the middle, unless the list begins or ends sooner.
     function place(list, at, key, make, fill) {
         var keep = {};
-        for (var i = Math.max(0, at - 5); i < Math.min(list.length, at + 6); i++) {
+        var scroll = Math.max(0, Math.min(at * ROW - 424, list.length * ROW - 968));
+        for (var i = 0; i < list.length; i++) {
+            var top = 56 + i * ROW - scroll;
+            if (top <= -ROW || top >= 1080) continue;
             var id = key(list[i]);
             var el = keep[id] = visibleRows[id] || make(list[i]);
             if (!el.parentNode) $('rows').appendChild(el);
-            el.style.top = 480 + (i - at) * ROW + 'px';
+            el.style.top = top + 'px';
             el.classList.toggle('on', i === at);
             fill(el, list[i]);
         }
@@ -834,26 +959,31 @@
     }
 
     function draw() {
-        $('keys-list').classList.toggle('hidden', column === 'programmes');
-        $('keys-past').classList.toggle('hidden', column !== 'programmes');
-        if (column === 'programmes') return drawPast();
+        var programmes = column === 'programmes';
+        show('brand', !programmes);
+        show('pages', !programmes);
+        show('remote', !programmes && page === 'keys');
+        $('list').classList.toggle('dim', column === 'groups' && !page);
+        $('d-playing').textContent = playing ? 'Práve hrá ' + playing.name : '';
+        if (programmes) return drawPast();
+        drawPages();
         var list = groups[group].list;
         picked = Math.max(0, Math.min(picked, list.length - 1));
         $('cats').innerHTML = '';
-        var first = Math.max(0, Math.min(group - 8, groups.length - 16));
-        groups.slice(first, first + 16).forEach(function (g, i) {
+        var first = Math.max(0, Math.min(group - 5, groups.length - 10));
+        groups.slice(first, first + 10).forEach(function (g, i) {
             var d = document.createElement('div');
             d.textContent = g.name;
-            if (first + i === group) d.className = column === 'groups' ? 'on' : 'on dim';
+            if (first + i === group && !page) d.className = column === 'groups' ? 'on' : 'on dim';
             $('cats').appendChild(d);
         });
+        if (page) return drawPage();
         place(list, picked, function (c) { return group + ':' + c.id; }, row, function (el, channel) {
             var c = current(channel);
             el.querySelector('span').textContent = c.now ? c.now.title : '';
             el.querySelector('i').style.width = c.now ? percent(c.now) + '%' : 0;
             el.querySelector('.f').textContent = favourites.indexOf(channel.id) >= 0 ? '★' : '';
         });
-        $('list').classList.toggle('dim', column === 'groups');
 
         var channel = list[picked];
         var p = channel ? current(channel) : {};
@@ -861,18 +991,128 @@
         $('d-time').textContent = p.now ? hm(p.now.start) + ' – ' + hm(p.now.stop) : '';
         $('d-about').textContent = !channel ? 'Žltým tlačidlom si kanál pridáš medzi obľúbené.' : p.now ? p.now.about : '';
         $('d-next').textContent = p.next ? 'Potom ' + hm(p.next.start) + ': ' + p.next.title : '';
+        hints('keys', column === 'groups' ? [['▲ ▼', 'vybrať'], ['OK', 'otvoriť'], ['Späť', 'ukončiť appku']] :
+            [['OK', 'pozerať naživo']].concat(channel && channel.days ? [['▶', 'programy a archív']] : [], [['◀', 'skupiny a nastavenia'], ['Žlté', channel && favourites.indexOf(channel.id) >= 0 ? 'odobrať z obľúbených' : 'pridať k obľúbeným']]));
         needPrograms(list.slice(Math.max(0, picked - 10), picked + 25));
+    }
+
+    // The picture goes on in the window of the menu.
+    function showMenu(on) {
+        show('menu', on);
+        player.small(on);
+    }
+
+    // ---- pages under the groups: the remote, the settings, about
+
+    var PAGES = [['keys', 'Ovládanie'], ['settings', 'Nastavenia'], ['about', 'O appke']];
+    var page = null; // the one on screen instead of the channels
+    var pageRow = 0;
+
+    function drawPages() {
+        $('pages').innerHTML = '';
+        PAGES.forEach(function (p) {
+            var d = document.createElement('div');
+            d.textContent = p[1];
+            if (p[0] === page) d.className = column === 'groups' ? 'on' : 'on dim';
+            $('pages').appendChild(d);
+        });
+    }
+
+    function pageRows() {
+        if (page === 'settings') {
+            return settings.list.filter(function (s) { return !log.none || s.id !== 'log'; }).concat({ id: 'out', name: 'Odhlásiť sa', about: 'Appka zabudne účet na tomto televízore. Obľúbené kanály a nastavenia ostanú.' });
+        }
+        if (page === 'about') {
+            var tall = height();
+            return [
+                { id: 'version', name: 'Verzia', value: about.version || '' },
+                { id: 'author', name: 'Vytvoril', value: 'PeterLinuxOSS' },
+                { id: 'web', name: 'Projekt', value: 'github.com/PeterLinuxOSS/peter-tv' },
+                { id: 'tv', name: 'Televízor', value: (/Tizen [\d.]+/.exec(navigator.userAgent) || ['počítač'])[0] },
+                { id: 'picture', name: 'Obraz', value: !keeper.playing || !tall ? 'nehrá' : (QUALITY[tall] || '') + ' ' + tall + 'p' },
+                { id: 'home', name: 'Počítač doma', value: log.none ? 'nenastavený' : log.quiet ? 'denník vypnutý' : log.fine ? 'pripojený' : 'neodpovedá' }
+            ];
+        }
+        return [];
+    }
+
+    function pageLine(x) {
+        var el = document.createElement('div');
+        el.className = 'row set';
+        el.innerHTML = '<b></b><div class="values"></div>';
+        el.querySelector('b').textContent = x.name;
+        return el;
+    }
+
+    function drawPage() {
+        var list = pageRows();
+        pageRow = Math.max(0, Math.min(pageRow, list.length - 1));
+        place(list, column === 'page' ? pageRow : -1, function (x) { return page + ':' + x.id; }, pageLine, function (el, x) {
+            var box = el.querySelector('.values');
+            box.innerHTML = '';
+            (x.values || (x.value ? [[null, x.value]] : [])).forEach(function (v) {
+                var chip = document.createElement('span');
+                chip.textContent = v[1];
+                if (x.values && settings[x.id] === v[0]) chip.className = 'yes';
+                box.appendChild(chip);
+            });
+        });
+        var x = column === 'page' && list[pageRow];
+        var title = PAGES.filter(function (p) { return p[0] === page; })[0][1];
+        $('d-title').textContent = page === 'settings' && x ? x.name : page === 'about' ? 'Peter TV' : title;
+        $('d-time').textContent = '';
+        $('d-about').textContent = page === 'settings' ? (x ? x.about : 'Obraz, pretáčanie, reklamy a účet.') :
+            page === 'about' ? 'Neoficiálna appka pre TeatrO a flexiTV. Vznikla doma, aby sa televízia dala pozerať bez zasekávania. S prevádzkovateľom služby nemá nič spoločné.' :
+            'Stačí si pamätať jedno: OK ukáže možnosti a urobí to, čo je zvýraznené. Späť ťa vždy vráti o krok.';
+        $('d-next').textContent = '';
+        hints('keys', x ? [['OK', x.id === 'out' ? 'odhlásiť' : 'zmeniť'], ['▲ ▼', 'vybrať'], ['◀', 'naspäť']] :
+            page === 'settings' ? [['OK', 'otvoriť nastavenia'], ['▲ ▼', 'vybrať']] : [['▲ ▼', 'vybrať'], ['Späť', 'ukončiť appku']]);
+    }
+
+    function pageKey(k) {
+        var list = pageRows();
+        var x = list[pageRow];
+        if (k === KEY.UP || k === KEY.DOWN) pageRow = (pageRow + (k === KEY.UP ? -1 : 1) + list.length) % list.length;
+        else if (k === KEY.LEFT || k === KEY.BACK || k === KEY.ESC) column = 'groups';
+        else if (k === KEY.OK && x.id === 'out') return question('Odhlásiť sa na tomto televízore?', 'odhlásiť', 'nie', signOut);
+        else if ((k === KEY.OK || k === KEY.RIGHT) && x.values) {
+            settings.next(x.id);
+            changed(x.id);
+        } else return;
+        draw();
+    }
+
+    function changed(id) {
+        log.step('set ' + id + ' ' + settings[id]);
+        if (id === 'log') log.quiet = !settings.log;
+        if (id === 'ads') needBreaks();
+        if (id === 'quality') {
+            keeper.any = settings.quality === 'auto';
+            // The stream that plays was opened with the old choice.
+            if (keeper.playing && !keeper.paused) keeper.at ? keeper.goOn(keeper.time()) : keeper.play(playing);
+        }
     }
 
     function menuKey(k) {
         if (column === 'programmes') return pastKey(k);
+        if (column === 'page') return pageKey(k);
         var list = groups[group].list;
         if (column === 'groups' && k !== KEY.BACK && k !== KEY.ESC) {
             if (k === KEY.UP || k === KEY.DOWN) {
-                group = (group + (k === KEY.UP ? -1 : 1) + groups.length) % groups.length;
-                picked = Math.max(0, groups[group].list.indexOf(playing));
-            } else if (k === KEY.RIGHT || k === KEY.OK) column = 'channels';
-            else return;
+                // The groups and the pages below them are one column.
+                var names = PAGES.map(function (p) { return p[0]; });
+                var all = groups.length + PAGES.length;
+                var to = ((page ? groups.length + names.indexOf(page) : group) + (k === KEY.UP ? -1 : 1) + all) % all;
+                page = to < groups.length ? null : names[to - groups.length];
+                pageRow = 0;
+                if (!page) {
+                    group = to;
+                    picked = Math.max(0, groups[group].list.indexOf(playing));
+                }
+            } else if (k === KEY.RIGHT || k === KEY.OK) {
+                if (page && page !== 'settings') return; // only to be read
+                column = page ? 'page' : 'channels';
+            } else return;
             return draw();
         }
         if (k === KEY.UP || k === KEY.DOWN) {
@@ -881,10 +1121,11 @@
         else if (k === KEY.DOWN_CH || k === KEY.PGDN) picked = Math.min(list.length - 1, picked + 8);
         else if (k === KEY.LEFT) column = 'groups';
         else if (k === KEY.RIGHT) {
+            if (list[picked] && !list[picked].days) return toast('Tento kanál nemá archív.');
             return openPast(list[picked]);
         } else if (k === KEY.OK) {
             if (!list[picked]) return;
-            if (list[picked] === playing && keeper.current === 'playing' && !keeper.at) return show('menu', false);
+            if (list[picked] === playing && keeper.current === 'playing' && !keeper.at) return showMenu(false);
             return watch(list[picked]);
         } else if ((k === KEY.YELLOW || k === KEY.F4) && list[picked]) {
             var at = favourites.indexOf(list[picked].id);
@@ -892,8 +1133,7 @@
             else favourites.splice(at, 1);
             save('favourites', favourites);
             updateFavourites();
-        } else if (k === KEY.RED || k === KEY.F2) return signOut();
-        else if (k === KEY.BACK || k === KEY.ESC) return leave();
+        } else if (k === KEY.BACK || k === KEY.ESC) return leave();
         else return;
         draw();
     }
@@ -920,6 +1160,9 @@
         if (k === KEY.DOWN || k === KEY.UP) {
             ev.preventDefault();
             order[Math.max(0, Math.min(order.length - 1, at + (k === KEY.DOWN ? 1 : -1)))].focus();
+        } else if (k === KEY.OK && at < 0) {
+            ev.preventDefault();
+            order[0].focus();
         } else if (k === KEY.OK && document.activeElement === $('keep')) {
             ev.preventDefault();
             $('keep').classList.toggle('yes');
@@ -927,30 +1170,76 @@
         else if (k === KEY.BACK) leave();
     }
 
-    function leave() { show('leave', true); }
+    var answer = null; // { yes, no }
 
-    function leaveKey(k) {
-        if (k === KEY.OK) {
+    function question(text, yes, no, onYes, onNo) {
+        answer = { yes: onYes, no: onNo };
+        $('leave-text').textContent = text;
+        hints('leave-keys', [['OK', yes], ['Späť', no]]);
+        show('leave', true);
+    }
+
+    function questionKey(k) {
+        var back = k === KEY.BACK || k === KEY.ESC;
+        if (k !== KEY.OK && !back) return;
+        var act = back ? answer.no : answer.yes;
+        show('leave', false);
+        if (act) act();
+    }
+
+    function leave() {
+        question('Ukončiť Peter TV?', 'ukončiť', 'pozerať ďalej', function () {
             keeper.stop();
             if (window.tizen) setTimeout(function () { tizen.application.getCurrentApplication().exit(); }, 300);
-        }
-        if (k === KEY.OK || k === KEY.BACK || k === KEY.ESC) show('leave', false);
-        // Staying means going on watching: the list goes away as well.
-        if ((k === KEY.BACK || k === KEY.ESC) && shown('menu')) {
-            show('menu', false);
+        }, function () {
+            // Staying means going on watching: the list goes away as well.
+            if (!shown('menu')) return;
+            showMenu(false);
             if (keeper.current === 'ended' || keeper.current === 'noarchive') watch(playing);
-        }
+        });
+    }
+
+    // ---- nobody is watching
+
+    var lastKey = Date.now();
+    var asleep = false;
+
+    function checkIdle() {
+        var quiet = Date.now() - lastKey;
+        if (!settings.idle || !keeper.playing || shown('leave') || quiet < settings.idle * 3600000) return;
+        question('Ešte pozeráš?', 'áno', 'áno');
+        setTimeout(function () { if (Date.now() - lastKey > quiet) sleep(); }, 60000);
+    }
+
+    function sleep() {
+        log.write('nobody is watching, stopped');
+        show('leave', false);
+        showMenu(false);
+        hideBar();
+        asleep = true;
+        keeper.stop();
+        notice('Prehrávanie je zastavené', 'Stlač ktorékoľvek tlačidlo a pozeraj ďalej.', true);
+    }
+
+    function goOnWatching() {
+        asleep = false;
+        var begun = keeper.at && keeper.begun;
+        keeper.play(playing, keeper.at, keeper.at && keeper.furthest);
+        keeper.begun = begun || null;
     }
 
     document.addEventListener('keydown', function (ev) {
         var k = ev.keyCode;
         if (shown('leave')) {
             ev.preventDefault();
-            return leaveKey(k);
+            lastKey = Date.now();
+            return questionKey(k);
         }
         if (shown('signin')) return signInKey(ev, k); // never into the log: here the password is typed
         log.step(KEY_NAMES[k] || (k >= 48 && k <= 57 ? 'digit' : 'key ' + k));
         ev.preventDefault();
+        lastKey = Date.now();
+        if (asleep) return goOnWatching();
         if (!channels.length) {
             if (k === KEY.BACK || k === KEY.ESC) leave();
             return;
@@ -961,20 +1250,21 @@
         if (buttons && buttonKey(k)) return;
         if (seekTo && k === KEY.OK) return finishSeek();
         fillSkip();
-        if (skipTo && k === KEY.OK && !keeper.paused) return skipBreak();
+        if ((skipTo || skipLive) && k === KEY.OK && !keeper.paused) return skipBreak();
         var past = keeper.at || keeper.paused;
         if (k >= 48 && k <= 57) digit(k - 48);
-        else if (past && (k === KEY.UP || k === KEY.DOWN)) openButtons();
-        else if (k === KEY.UP_CH || k === KEY.UP || k === KEY.PGUP) step(1);
-        else if (k === KEY.DOWN_CH || k === KEY.DOWN || k === KEY.PGDN) step(-1);
+        else if (k === KEY.UP || k === KEY.DOWN) openButtons(); // channels have a key of their own
+        else if (k === KEY.UP_CH || k === KEY.PGUP) step(1);
+        else if (k === KEY.DOWN_CH || k === KEY.PGDN) step(-1);
         else if (k === KEY.LEFT || k === KEY.REWIND) seekBy(-1, k === KEY.REWIND);
         else if (!past && (k === KEY.RIGHT || k === KEY.FORWARD)) openButtons();
         else if (k === KEY.RIGHT || k === KEY.FORWARD) seekBy(1, k === KEY.FORWARD);
         else if ((k === KEY.GREEN || k === KEY.F3 || k === KEY.STOP) && (keeper.at || keeper.paused)) watch(playing);
-        else if (k === KEY.OK && past && keeper.current !== 'retrying') pause();
+        else if (k === KEY.OK && keeper.paused) keeper.resume();
         else if (k === KEY.OK) {
+            // One meaning everywhere: it shows what can be done; the next one does what is lit.
             keeper.retryNow();
-            openMenu();
+            openButtons();
         } else if (k === KEY.INFO) showBar();
         else if (k === KEY.PLAYPAUSE) pause();
         else if (k === KEY.PLAY) keeper.resume();
@@ -986,11 +1276,7 @@
     document.addEventListener('visibilitychange', function () {
         log.write(document.hidden ? 'app put away' : 'app is back');
         if (document.hidden) keeper.stop();
-        else if (playing && !shown('signin')) {
-            var begun = keeper.at && keeper.begun;
-            keeper.play(playing, keeper.at, keeper.at && keeper.furthest);
-            keeper.begun = begun || null;
-        }
+        else if (playing && !shown('signin')) goOnWatching();
     });
     window.addEventListener('online', function () { keeper.retryNow(); });
 
@@ -1001,6 +1287,7 @@
     setInterval(function () {
         if (shown('menu')) draw();
         needBreaks();
+        checkIdle();
     }, 30000);
 
     if (window.tizen && tizen.tvinputdevice) {
@@ -1020,6 +1307,7 @@
 
     notice('Spúšťam…');
     startService().then(function (r) {
+        about.version = r.version;
         log.write('app started, version ' + r.version + ', ' + (/Tizen [\d.]+/.exec(navigator.userAgent) || ['computer'])[0]);
         if (!account && !r.signedIn) return signIn();
         return (r.signedIn ? Promise.resolve() : api('login', account).catch(function (e) {

@@ -1,0 +1,27 @@
+'use strict';
+// What the viewer can set. Kept on the TV.
+(function () {
+    var LIST = [
+        { id: 'quality', name: 'Kvalita obrazu', values: [['best', 'Najlepšia'], ['auto', 'Podľa internetu']], about: 'Najlepšia drží vždy najostrejší obraz. Ak sa ti často načítava, skús „Podľa internetu“: televízor si obraz zhorší sám, keď linka nestíha.' },
+        { id: 'step', name: 'Krok pretáčania', values: [[10, '10 s'], [30, '30 s'], [60, '1 min']], about: 'O koľko sa posunie obraz po jednom stlačení ◀ alebo ▶. Keď tlačidlo podržíš, kroky sa zväčšujú samy.' },
+        { id: 'ads', name: 'Reklamy v archíve', values: [[true, 'Vyznačiť'], [false, 'Nevyznačovať']], about: 'Červené pásma na časovej osi a tlačidlo na pretočenie reklamy. Hľadá ich počítač doma, bez neho sa nezobrazia.' },
+        { id: 'idle', name: 'Vypnúť, keď nikto nepozerá', values: [[0, 'Nikdy'], [2, '2 h'], [4, '4 h'], [8, '8 h']], about: 'Ak tak dlho nestlačíš žiadne tlačidlo, appka sa spýta, či ešte pozeráš. Bez odpovede prehrávanie zastaví.' },
+        { id: 'log', name: 'Denník na hľadanie chýb', values: [[true, 'Zapnutý'], [false, 'Vypnutý']], about: 'Výpadky, chyby a posledné tlačidlá sa posielajú iba na počítač doma. Heslo ani e-mail v ňom nie sú.' }
+    ];
+
+    window.createSettings = function (load, save) {
+        var kept = load('settings', {});
+        var now = { list: LIST };
+        LIST.forEach(function (s) {
+            var known = s.values.some(function (v) { return v[0] === kept[s.id]; });
+            now[s.id] = known ? kept[s.id] : s.values[0][0];
+        });
+        now.next = function (id) {
+            var s = LIST.filter(function (x) { return x.id === id; })[0];
+            var at = s.values.map(function (v) { return v[0]; }).indexOf(now[id]);
+            now[id] = kept[id] = s.values[(at + 1) % s.values.length][0];
+            save('settings', kept);
+        };
+        return now;
+    };
+})();
