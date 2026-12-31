@@ -1,0 +1,138 @@
+'use strict';
+// A small HTTPS client with cookies, on Node.js core modules only: the TV runs Node.js 4.
+var https = require('https');
+var http = require('http');
+var url = require('url');
+
+function failure(code, message) {
+    var e = new Error(message);
+    e.code = code;
+    return e;
+}
+
+function Web(options) {
+    this.allowed = options.allowed; // host names requests and redirects may go to
+    this.insecure = options.insecure || false; // plain http, only for the test server
+    this.ca = options.ca;
+    this.cookies = [];
+    this.agent = new (this.insecure ? http : https).Agent({ keepAlive: true, maxSockets: 6 });
+}
+
+Web.prototype.clear = function () {
+    this.cookies = [];
+};
+
+Web.prototype.setCookie = function (host, line) {
+    var parts = line.split(';');
+    var eq = parts[0].indexOf('=');
+    if (eq < 1) return;
+    var c = { name: parts[0].slice(0, eq).trim(), value: parts[0].slice(eq + 1).trim(), host: host, sub: false, path: '/' };
+    var gone = false;
+    parts.slice(1).forEach(function (p) {
+        var i = p.indexOf('=');
+        var k = (i < 0 ? p : p.slice(0, i)).trim().toLowerCase();
+        var v = i < 0 ? '' : p.slice(i + 1).trim();
+        if (k === 'path' && v.charAt(0) === '/') c.path = v;
+        if (k === 'domain' && v) {
+            v = v.replace(/^\./, '').toLowerCase();
+            if (host === v || host.slice(-v.length - 1) === '.' + v) {
+                c.host = v;
+                c.sub = true;
+            }
+        }
+        if (k === 'max-age' && Number(v) <= 0) gone = true;
+        if (k === 'expires' && Date.parse(v) < Date.now()) gone = true;
+    });
+    this.cookies = this.cookies.filter(function (o) {
+        return !(o.name === c.name && o.host === c.host && o.path === c.path);
+    });
+    if (!gone) this.cookies.push(c);
+};
+
+Web.prototype.cookieHeader = function (host, path) {
+    return this.cookies.filter(function (c) {
+        var hostOk = c.host === host || (c.sub && host.slice(-c.host.length - 1) === '.' + c.host);
+        var base = c.path.charAt(c.path.length - 1) === '/' ? c.path : c.path + '/';
+        return hostOk && (path === c.path || path.indexOf(base) === 0);
+    }).sort(function (a, b) {
+        return b.path.length - a.path.length;
+    }).map(function (c) {
+        return c.name + '=' + c.value;
+    }).join('; ');
+};
+
+Web.prototype.once = function (address, body, type, timeout) {
+    var self = this;
+    var u = url.parse(address);
+    var scheme = this.insecure ? 'http:' : 'https:';
+    if (u.protocol !== scheme || this.allowed.indexOf(u.hostname) < 0) {
+        return Promise.reject(failure('SERVER', 'refused to open ' + u.protocol + '//' + u.hostname));
+    }
+    return new Promise(function (resolve, reject) {
+        var headers = { 'User-Agent': 'Mozilla/5.0 (SMART-TV; Tizen 5.0) MojaTV/1.0', Accept: '*/*' };
+        var cookie = self.cookieHeader(u.hostname, u.pathname || '/');
+        if (cookie) headers.Cookie = cookie;
+        var data = body === null || body === undefined ? null : new Buffer(body, 'utf8');
+        if (data) {
+            headers['Content-Type'] = type;
+            headers['Content-Length'] = data.length;
+        }
+        var done = false;
+        var timer;
+        function finish(err, value) {
+            if (done) return;
+            done = true;
+            clearTimeout(timer);
+            if (err) reject(failure('NET', String(err.message || err)));
+            else resolve(value);
+        }
+        var req = (self.insecure ? http : https).request({
+            method: data ? 'POST' : 'GET',
+            hostname: u.hostname,
+            port: u.port,
+            path: u.path,
+            headers: headers,
+            agent: self.agent,
+            ca: self.ca,
+            rejectUnauthorized: true
+        }, function (res) {
+            var chunks = [];
+            var size = 0;
+            (res.headers['set-cookie'] || []).forEach(function (l) {
+                self.setCookie(u.hostname, l);
+            });
+            res.on('data', function (c) {
+                size += c.length;
+                if (size > 8e6) return req.abort();
+                chunks.push(c);
+            });
+            res.on('end', function () {
+                finish(null, { status: res.statusCode, location: res.headers.location, url: address, text: Buffer.concat(chunks).toString('utf8') });
+            });
+            // Node.js 4 can say "aborted" after a complete answer; "end" still follows then.
+            res.on('aborted', function () {
+                setTimeout(finish, 300, new Error('the connection was cut'));
+            });
+        });
+        timer = setTimeout(function () {
+            finish(new Error('no answer in time'));
+            req.abort();
+        }, timeout || 12000);
+        req.on('error', finish);
+        req.end(data || undefined);
+    });
+};
+
+Web.prototype.open = function (address, body, type, hops) {
+    var self = this;
+    hops = hops || 0;
+    return this.once(address, body, type).then(function (res) {
+        if (res.status < 300 || res.status > 399 || !res.location) return res;
+        if (hops > 12) throw failure('SERVER', 'too many redirects');
+        // 307 and 308 would repeat the form, password included; no page here needs that.
+        if (res.status > 303 && body) throw failure('SERVER', 'unexpected redirect');
+        return self.open(url.resolve(address, res.location), null, null, hops + 1);
+    });
+};
+
+module.exports = { Web: Web, failure: failure };

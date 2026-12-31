@@ -1,0 +1,47 @@
+// The keeper alone, with a clock of its own: hours pass in no time.
+const Keeper = require('../app/js/keeper.js'), assert = require('assert');
+const HOUR = 3600e3, MIN = 60e3, T0 = Date.UTC(2026, 11, 31, 12);
+function world(options) {
+    const w = { now: T0, timers: [], log: [], states: [], open: new Set(), n: 0, skip: true, pos: 0, on: false, end: Infinity, stop: 3 * HOUR, ...options };
+    const player = w.player = { patient: true, open(u, at) { w.pos = at || 0; w.on = true; w.log.push('open'); }, close() { w.on = false; }, pause() { w.on = false; }, resume() { w.on = true; }, seek(ms) { w.pos = ms; w.on = true; w.log.push('seek'); }, position: () => w.pos };
+    const api = (name, b) => {
+        w.log.push(name);
+        if (name === 'expire') { w.open.delete(b.id); return Promise.resolve({}); }
+        if (name === 'extend') return Promise.resolve({ end: w.now + 900e3 });
+        const id = 's' + ++w.n; w.open.add(id);
+        const s = { id, url: 'x', now: w.now, end: w.now + 900e3 };
+        if (name === 'archive') { const start = Math.floor((b.at - T0) / (2 * HOUR)) * 2 * HOUR + T0; Object.assign(s, { start, stop: start + 2 * HOUR + 15 * MIN, skip: w.skip, grace: 60, pause: 300 }); }
+        return Promise.resolve(s);
+    };
+    w.k = new Keeper({ api, player, now: () => w.now, onState: s => w.states.push(s.name), setTimeout: (f, ms) => { const t = { f, at: w.now + ms }; w.timers.push(t); return t; }, clearTimeout: t => { w.timers = w.timers.filter(x => x !== t); } });
+    w.settle = async () => { for (let i = 0; i < 12; i++) await null; };
+    w.run = async ms => { // half a second at a time
+        for (const until = w.now + ms; w.now < until;) {
+            w.now += 500; await w.settle();
+            if (w.on) { if (w.pos >= w.end) { w.on = false; player.onEnded(); } else { w.pos += 500; player.onProgress(); } }
+            w.timers.filter(t => t.at <= w.now).forEach(t => { if (w.timers.includes(t)) { w.timers = w.timers.filter(x => x !== t); t.f(); } });
+            await w.settle();
+        }
+    };
+    return w;
+}
+const ch = { id: 1, days: 14 }, tests = {
+    'a jump back during an outage counts, one forward waits': async () => { const w = world({ skip: false }); w.k.play(ch, T0 - 4 * HOUR); await w.run(5 * MIN); const t = w.k.time(); w.player.onProblem('x'); w.k.seek(t + 10 * MIN); assert.ok(Math.abs(w.k.at - t) < 1000); w.k.seek(t - 2 * MIN); await w.run(3000); assert.ok(w.on); assert.ok(Math.abs(w.k.time() - t + 2 * MIN) < 5000); assert.equal(w.k.reach(t + MIN).limit, 'forward'); },
+    'a programme watched to its end starts over, one left in the middle goes on': async () => { const kept = {}; const w = world(); w.k.programmeEnd = (c, start) => start + 2 * HOUR; w.k.places = { get: k => kept[k], set: (k, v) => { kept[k] = v; } }; w.k.play(ch, T0 - 4 * HOUR); await w.run(119 * MIN); w.k.play(ch); await w.run(5000); w.k.play(ch, T0 - 4 * HOUR, null, true); await w.run(3000); assert.ok(w.k.time() < T0 - 4 * HOUR + MIN); await w.run(40 * MIN); w.k.play(ch); await w.run(3000); w.k.play(ch, T0 - 4 * HOUR, null, true); await w.run(3000); assert.ok(w.k.time() > T0 - 4 * HOUR + 39 * MIN); },
+    'a slow jump is given time': async () => { const w = world(); w.k.play(ch, T0 - 4 * HOUR); await w.run(5 * MIN); w.k.seek(w.k.time() - MIN); w.on = false; await w.run(18e3); assert.equal(w.n, 1); w.on = true; await w.run(3000); assert.equal(w.n, 1); assert.equal(w.k.current, 'playing'); },
+    'a jump out of a pause keeps playing': async () => { const w = world(); w.k.play(ch, T0 - 4 * HOUR); await w.run(5 * MIN); w.k.pause(); await w.run(10e3); w.k.seek(w.k.time() + 60e3); const a = w.k.time(); await w.run(20 * MIN); assert.ok(w.on); assert.ok(Math.abs(w.k.time() - a - 20 * MIN) < 5000); assert.equal(w.open.size, 1); },
+    'a jump after a long pause goes where it should': async () => { const w = world(); w.k.play(ch, T0 - 4 * HOUR); await w.run(5 * MIN); w.k.pause(); await w.run(30 * MIN); assert.equal(w.open.size, 0); const p = w.k.time(); w.k.seek(p + 120e3); await w.run(5000); assert.ok(w.on); assert.ok(Math.abs(w.k.time() - p - 125e3) < 3000); },
+    'the limit holds after a long pause': async () => { const w = world({ skip: false }); w.k.play(ch, T0 - 4 * HOUR); await w.run(5 * MIN); w.k.pause(); await w.run(30 * MIN); const p = w.k.time(); assert.equal(w.k.reach(p + 60e3).limit, 'forward'); w.k.resume(); await w.run(5000); assert.equal(w.k.reach(w.k.time() + 60e3).limit, 'forward'); },
+    'a second jump while opening does not lift the limit': async () => { const w = world({ skip: false }); w.k.play(ch, T0 - 4 * HOUR); await w.run(5 * MIN); const t = w.k.time(); w.k.seek(t - 100e3); w.k.seek(t - 120e3); await w.run(3000); assert.equal(w.k.reach(t + 60e3).limit, 'forward'); assert.equal(w.k.reach(t - 10e3).limit, null); },
+    'live paused: a jump counts from the picture on screen': async () => { const w = world(); w.k.play(ch); await w.run(MIN); w.k.pause(); const p = w.k.time(); await w.run(3 * MIN); assert.equal(w.k.time(), p); w.k.seek(w.k.time() - 30e3); await w.run(3000); assert.ok(Math.abs(w.k.time() - p + 30e3) < 5000); },
+    'live paused for long goes on where it stood': async () => { const w = world(); w.k.play(ch); await w.run(MIN); w.k.pause(); const p = w.k.time(); await w.run(40 * MIN); w.k.resume(); await w.run(3000); assert.ok(Math.abs(w.k.time() - p) < 5000); },
+    'a recording shorter than it says moves on': async () => { const w = world({ end: 60 * MIN }); w.k.play(ch, T0 - 4 * HOUR); await w.run(62 * MIN); assert.ok(w.states.includes('ended')); assert.ok(w.log.filter(x => x === 'archive').length < 5); },
+    'a programme on air: a jump past the copy opens a new one': async () => { const w = world(); w.now = T0 + HOUR; w.k.play(ch, T0 + 30 * MIN); await w.run(12 * MIN); const n = w.n; w.k.seek(T0 + 65 * MIN); await w.run(3000); assert.equal(w.n, n + 1); assert.ok(Math.abs(w.k.time() - T0 - 65 * MIN) < 5000); w.k.seek(T0 + 40 * MIN); await w.run(3000); assert.equal(w.n, n + 1); },
+    'gathering data is not taken for a dead stream': async () => { const w = world(); w.k.play(ch); await w.run(MIN); w.on = false; w.player.onBuffering(); await w.run(15e3); assert.equal(w.n, 1); assert.equal(w.k.current, 'gathering'); w.on = true; await w.run(5000); assert.equal(w.n, 1); assert.equal(w.k.current, 'playing'); },
+    'gathering that leads nowhere opens it anew': async () => { const w = world(); w.k.play(ch); await w.run(MIN); w.on = false; w.player.onBuffering(); await w.run(24e3); assert.equal(w.n, 2); await w.run(3000); assert.equal(w.k.current, 'playing'); },
+    'a dead stream without a word is opened anew soon': async () => { const w = world(); w.k.play(ch); await w.run(MIN); w.on = false; await w.run(10e3); assert.equal(w.n, 2); },
+    'a jump or a switch while gathering': async () => { const w = world(); w.k.play(ch, T0 - 4 * HOUR); await w.run(MIN); w.on = false; w.player.onBuffering(); await w.run(2000); w.k.seek(w.k.time() - 30e3); await w.run(5000); assert.equal(w.k.current, 'playing'); w.on = false; w.player.onBuffering(); await w.run(1000); w.k.play(ch); await w.run(5000); assert.equal(w.k.current, 'playing'); assert.equal(w.open.size, 1); },
+    'a line too weak for the best picture': async () => { const w = world(); w.k.play(ch); await w.run(MIN); for (let i = 0; i < 3; i++) { w.on = false; w.player.onBuffering(); await w.run(3000); w.on = true; await w.run(3000); } assert.ok(w.k.anyUntil > w.now); assert.equal(w.k.current, 'playing'); },
+    'a long evening keeps one stream': async () => { const w = world(); w.k.play(ch); await w.run(3 * HOUR); assert.equal(w.n, 1); assert.equal(w.open.size, 1); assert.ok(w.timers.length < 5); },
+};
+(async () => { let bad = 0; for (const n in tests) try { await tests[n](); console.log('OK  ', n); } catch (e) { bad++; console.log('FAIL', n, e.message.split('\n')[0]); } console.log(bad ? bad + ' failed' : 'all passed'); process.exit(bad ? 1 : 0); })();

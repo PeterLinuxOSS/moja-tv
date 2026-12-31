@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="sk">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=1920, user-scalable=no">
+<title>Peter TV</title>
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<object id="tv" type="application/avplayer"></object>
+<video id="video" playsinline></video>
+
+<div id="notice" class="hidden"><i class="spin"></i><div><b id="notice-title"></b><span id="notice-text"></span></div></div>
+<div id="digits" class="hidden"></div>
+<div id="paused" class="hidden">II</div>
+<div id="toast" class="hidden"></div>
+
+<div id="bar" class="hidden">
+  <div class="bar-top">
+    <div class="bar-logo"><img id="bar-logo" alt=""></div>
+    <div class="bar-main">
+      <div class="bar-name"><span id="bar-number"></span><span id="bar-name"></span><span id="bar-when"></span><span id="bar-quality"></span><span id="bar-ad"></span></div>
+      <div class="bar-title" id="bar-title"></div>
+    </div>
+    <div class="clock" id="clock"></div>
+  </div>
+  <div class="bar-axis">
+    <span id="bar-start"></span>
+    <div class="track"><i id="bar-aired"></i><i id="bar-line"></i><span id="bar-ads"></span><b id="bar-knob"></b><em id="bar-time"></em></div>
+    <span id="bar-stop"></span>
+  </div>
+  <div id="bar-buttons" class="hidden"></div>
+  <div class="bar-foot"><span id="bar-help"></span><span id="bar-next"></span></div>
+</div>
+
+<div id="skip" class="hidden"><b id="skip-key">OK</b><span id="skip-text"></span></div>
+
+<div id="menu" class="hidden">
+  <div id="cats"></div>
+  <div id="list"><div id="rows"></div></div>
+  <div id="detail">
+    <h2 id="d-title"></h2>
+    <p id="d-time"></p>
+    <p id="d-about"></p>
+    <p id="d-next"></p>
+    <div class="keys" id="keys-list"><span><b>OK</b> naživo</span><span><b>▶</b> programy a archív</span><span><b>◀</b> skupiny</span><span><b>Žlté</b> obľúbený</span><span><b>Červené</b> odhlásiť</span></div>
+    <div class="keys hidden" id="keys-past"><span><b>OK</b> pustiť od začiatku</span><span><b>CH ▲▼</b> iný deň</span><span><b>◀</b> kanály</span></div>
+  </div>
+</div>
+
+<form id="signin" class="hidden" autocomplete="off">
+  <h1>Peter TV</h1>
+  <p>Prihlás sa účtom, ktorý používaš vo flexiTV alebo TeatrO.</p>
+  <input id="user" type="email" placeholder="E-mail" autocomplete="off">
+  <input id="pass" type="password" placeholder="Heslo" autocomplete="off">
+  <label id="keep" tabindex="0"><i></i>Zapamätať na tejto TV</label>
+  <button id="go" type="submit">Prihlásiť</button>
+  <p id="signin-error"></p>
+</form>
+
+<div id="leave" class="hidden"><p>Ukončiť Peter TV?</p><span><b>OK</b> áno</span><span><b>Späť</b> pozerať ďalej</span></div>
+
+<script src="$WEBAPIS/webapis/webapis.js"></script>
+<script src="js/api.js"></script>
+<script src="js/player.js"></script>
+<script src="js/keeper.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>

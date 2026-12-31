@@ -1,0 +1,34 @@
+[Unit]
+Description=Peter TV: finds commercial breaks in recordings
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+ExecStart=/usr/bin/python3 /opt/moja-tv-ads/ads.py
+Environment=ADS_BIND=192.168.1.10 ADS_PORT=8112
+DynamicUser=yes
+StateDirectory=moja-tv-ads
+PrivateTmp=yes
+ProtectSystem=strict
+ProtectHome=yes
+NoNewPrivileges=yes
+CapabilityBoundingSet=
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+RestrictNamespaces=yes
+LockPersonality=yes
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+Nice=10
+MemoryMax=500M
+MemorySwapMax=0
+TasksMax=64
+CPUQuota=180%
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target
