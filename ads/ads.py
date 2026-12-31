@@ -221,6 +221,11 @@ def runs(values):
     return out
 
 
+def missing(times, on, end):
+    at = lambda i: times[i] if i < len(times) else end
+    return [[float(at(a)), float(at(b))] for v, a, b in runs(list(on)) if not v]
+
+
 def breaks(times, on, end):
     on = list(on)
     at = lambda i: times[i] if i < len(times) else end
@@ -343,7 +348,21 @@ def loud(hits, stop=None, gap=100, least=75, share=.2):
     return [[a, b] for a, b, sure, n in out if b - a >= least and n > 1 and sure >= share * (b - a) and not titles(a, b)]
 
 
-def together(picture, sound, length, hits=None, stop=None):
+def seen(picture, sound, length, stop=None, hidden=None):
+    """The breaks from the sound without those where the age mark stayed on the screen: music of a film
+    that another film has as well. Only when the mark is known to go away in the breaks of this recording,
+    and not where one programme follows another: trailers there carry a mark too.
+    hidden: every moment without the mark, also the short ones; not known for older programmes."""
+    both = lambda s, p: min(s[1], p[1]) - max(s[0], p[0])
+    if not any(both(s, p) > 20 for s in sound for p in picture if p[1] - p[0] <= LONGEST):
+        return sound
+    last = min(ends(stop) or [length - 900]) - 120
+    first = 600 if hidden is None else 120  # programmes begin late
+    gone = lambda s: sum(max(0, both(s, h)) for h in hidden or []) >= .3 * (s[1] - s[0])
+    return [s for s in sound if s[0] < first or s[1] > last or any(both(s, p) > 0 for p in picture) or gone(s)]
+
+
+def together(picture, sound, length, hits=None, stop=None, hidden=None):
     """Both see the same breaks: from the first sign of one to the last sign of it.
     Taking a piece of a film for a break is worse than missing a break.
     hits: what was heard elsewhere, when enough is known to tell that there was nothing."""
@@ -357,7 +376,7 @@ def together(picture, sound, length, hits=None, stop=None):
         # In the middle of a programme on air it is a break that has not ended yet. The last picture is some seconds before the end.
         if a > 3 and (b < length - 15 or b - a < 480 and not any(a > e - 120 for e in ends(stop)[:1])):
             out.append([a, b])
-    out = sorted(out + [list(s) for s in sound])
+    out = sorted(out + [list(s) for s in seen(picture, sound, length, stop, hidden)])
     joined = []
     for a, b in out:
         if joined and a - joined[-1][1] < 45:
@@ -376,6 +395,7 @@ class Programme:
         self.file = None  # where the sound is once it is saved
         self.found, self.length, self.partial = None, 0, False
         self.stop = None  # seconds from its start
+        self.hidden = None  # [[from, to]] without the age mark
         self.pictures = {}  # index of the piece: corner
         self.sound = np.zeros((2, 0), np.uint32)  # the second row half a step later
         self.read = 0  # pieces of sound
@@ -415,6 +435,7 @@ class Programme:
         if on is None:
             return None
         found = breaks(times, on, self.length)
+        self.hidden = missing(times, on, self.length)
         # Twice as fine around the edges.
         near = {i for i in range(1, len(pieces), 2) if i not in self.pictures and any(abs(pieces[i][0] - e) < 20 for b in found for e in b)}
         if near:
@@ -495,7 +516,8 @@ def save(name, p):
     if STORE:
         new = path(name) + '.new'
         with open(new, 'wb') as f:
-            np.savez(f, sound=p.sound, read=p.read, group=p.group, at=p.at, length=p.length, stop=p.stop or 0, mark=p.found is not None, found=np.array(p.found or [], float).reshape(-1, 2))
+            np.savez(f, sound=p.sound, read=p.read, group=p.group, at=p.at, length=p.length, stop=p.stop or 0, mark=p.found is not None, found=np.array(p.found or [], float).reshape(-1, 2),
+                **({} if p.hidden is None else {'hidden': np.array(p.hidden, float).reshape(-1, 2)}))
         os.replace(new, path(name))
         p.file = path(name)
 
@@ -510,6 +532,7 @@ def restore():
                 p.length = float(z['length']) if 'length' in z.files else z['sound'].shape[-1] / FPS
                 p.stop = float(z['stop']) or None if 'stop' in z.files else None
                 p.found = z['found'].tolist() if 'mark' in z.files and z['mark'] else None
+                p.hidden = z['hidden'].tolist() if 'hidden' in z.files else None
             p.prints, p.file = None, os.path.join(STORE, f)
             known[f[:-4]] = p
         except Exception:
@@ -562,7 +585,7 @@ def result(name, p):
         hits |= heard(mine, o.peek()[0], (o.at - at) / 1000)
     # At night there are other commercials.
     near = sum(abs(o.at - at) < 36 * 3600e3 and 7 <= time.localtime(o.at / 1000).tm_hour <= 22 for o in others)
-    return {'ads': together(found or [], loud(hits, p.stop), p.length, hits if near >= 3 else None, p.stop), 'length': p.length, 'mark': found is not None, 'want': max(0, 4 - near), 'partial': p.partial}
+    return {'ads': together(found or [], loud(hits, p.stop), p.length, hits if near >= 3 else None, p.stop, p.hidden), 'length': p.length, 'mark': found is not None, 'want': max(0, 4 - near), 'partial': p.partial}
 
 
 waiting = threading.Semaphore(6)  # more questions at once than a household has

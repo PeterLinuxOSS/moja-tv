@@ -8,7 +8,7 @@ const fs = require('fs'), path = require('path'), { spawn } = require('child_pro
 const { Platform } = require('../app/service/platform');
 const { Ads } = require('../app/service/ads');
 
-const FINDER = 3; // raised when ads.py finds more: what is known is then compared once more
+const FINDER = 4; // raised when ads.py finds more: what is known is then compared once more
 const MINUTE = 60e3, HOUR = 60 * MINUTE;
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const plain = s => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/\bhd\b/g, '').replace(/[^a-z0-9]+/g, ' ').trim();
