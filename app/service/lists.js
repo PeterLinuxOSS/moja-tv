@@ -9,10 +9,14 @@ var crypto = require('crypto');
 var url = require('url');
 var failure = require('./web').failure;
 
+// The player has about a minute of picture in store when it asks for the next piece.
+var WAIT = 60000;
+
 function Lists(web) {
     this.web = web;
     this.kept = []; // the streams opened last: the next recording is opened while the one before it still plays
     this.asked = 0;
+    this.trouble = null; // { at, text }: why a piece did not come
 }
 
 Lists.prototype.load = function (address) {
@@ -71,6 +75,8 @@ function whole(lines, length, file) {
     for (; at + last / 2 < length && count < 20000; at += last) lines.push('#EXTINF:' + last.toFixed(3) + ',', file + '-' + count++ + '.ts');
 }
 
+Lists.prototype.failed = function (text) { this.trouble = { at: Date.now(), text: text }; };
+
 Lists.prototype.find = function (key) {
     return this.kept.filter(function (k) { return k.key === key; })[0];
 };
@@ -81,12 +87,15 @@ Lists.prototype.piece = function (path) {
     var self = this;
     var k = m && this.find(m[1]);
     if (!k || !k.files[m[2]]) return null;
-    var file = m[2], number = Number(m[3]), until = Date.now() + 25000;
+    var file = m[2], number = Number(m[3]), until = Date.now() + WAIT;
     function look() {
         if (self.kept.indexOf(k) < 0) return null;
         var known = k.now[file];
         if (known && known.pieces[number]) return known.pieces[number];
-        if (known && known.ended || Date.now() > until) return null;
+        if (known && known.ended || Date.now() > until) {
+            self.failed('piece ' + number + (known.ended ? ': the recording ended at ' : ' not there, known ') + known.pieces.length + (known.why ? ', ' + known.why : ''));
+            return null;
+        }
         // More pieces may be asked for at once; the list is loaded for all of them, every two seconds at most.
         if (!known || !known.loading && Date.now() - known.at > 2000) {
             known = k.now[file] = known || { pieces: [], at: 0 };
@@ -94,7 +103,8 @@ Lists.prototype.piece = function (path) {
                 var lines = linesOf(r.text);
                 known.pieces = lines.filter(function (l) { return l.charAt(0) !== '#'; }).map(function (l) { return url.resolve(r.url, l); });
                 known.ended = lines.indexOf('#EXT-X-ENDLIST') >= 0;
-            }).catch(function () { /* the next time */ }).then(function () {
+                known.why = '';
+            }).catch(function (e) { known.why = String(e.message || e).slice(0, 80); /* the next time */ }).then(function () {
                 known.at = Date.now();
                 known.loading = null;
             });

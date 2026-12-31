@@ -147,25 +147,65 @@ Web.prototype.open = function (address, body, type, hops) {
     });
 };
 
-// Passes a piece of a stream on as it comes.
-Web.prototype.pipe = function (address, res) {
+// Passes a piece of a stream on, once it is here whole. The player gives up the whole stream when one piece fails,
+// though it has a minute of picture left; so a piece that fails is asked for again, over a new connection.
+// onFail(text): it did not come at all.
+var AGAIN = [300, 1000, 2000, 3000, 4000, 5000];
+Web.prototype.pipe = function (address, res, onFail) {
+    var self = this;
     var u = url.parse(address);
-    function fail() {
-        if (!res.headersSent) res.writeHead(502);
+    var tries = 0;
+    var gone = false;
+    var req;
+    var timer;
+    function fail(why) {
+        if (gone) return;
+        if (onFail) onFail('piece: ' + why + ', tries ' + (tries + 1));
+        res.writeHead(502);
         res.end();
     }
-    if (u.protocol !== (this.insecure ? 'http:' : 'https:') || this.allowed.indexOf(u.hostname) < 0) return fail();
-    var req = (this.insecure ? http : https).get({
-        hostname: u.hostname, port: u.port, path: u.path, agent: this.agent, ca: this.ca, rejectUnauthorized: true
-    }, function (r) {
-        var headers = { 'Content-Type': r.headers['content-type'] || 'application/octet-stream', 'Cache-Control': 'no-store' };
-        if (r.statusCode === 200 && r.headers['content-length']) headers['Content-Length'] = r.headers['content-length'];
-        res.writeHead(r.statusCode === 200 ? 200 : 502, headers);
-        r.pipe(res);
+    if (u.protocol !== (this.insecure ? 'http:' : 'https:') || this.allowed.indexOf(u.hostname) < 0) return fail('refused');
+    function ask() {
+        var over = false;
+        function next(why) {
+            if (over || gone) return;
+            over = true;
+            req.abort();
+            if (tries >= AGAIN.length) return fail(why);
+            timer = setTimeout(ask, AGAIN[tries++]);
+        }
+        req = (self.insecure ? http : https).get({
+            hostname: u.hostname, port: u.port, path: u.path, agent: tries ? false : self.agent, ca: self.ca, rejectUnauthorized: true
+        }, function (r) {
+            var chunks = [];
+            var size = 0;
+            if (r.statusCode !== 200) {
+                r.resume();
+                return next(r.statusCode);
+            }
+            r.on('data', function (c) {
+                size += c.length;
+                if (size > 4e7) return next('too long');
+                chunks.push(c);
+            });
+            r.on('aborted', function () { if (!(size && size === Number(r.headers['content-length']))) next('cut'); });
+            r.on('end', function () {
+                if (over || gone) return;
+                if (!size || r.headers['content-length'] && size !== Number(r.headers['content-length'])) return next('cut');
+                over = true;
+                res.writeHead(200, { 'Content-Type': r.headers['content-type'] || 'application/octet-stream', 'Content-Length': size, 'Cache-Control': 'no-store' });
+                res.end(Buffer.concat(chunks));
+            });
+        });
+        req.setTimeout(8000, function () { next('no answer in time'); });
+        req.on('error', function (e) { next(e.code || e.message); });
+    }
+    res.on('close', function () { // the player does not want it any more
+        gone = true;
+        clearTimeout(timer);
+        if (req) req.abort();
     });
-    req.setTimeout(20000, function () { req.abort(); });
-    req.on('error', fail);
-    res.on('close', function () { req.abort(); }); // the player does not want it any more
+    ask();
 };
 
 module.exports = { Web: Web, failure: failure };

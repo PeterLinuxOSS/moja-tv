@@ -37,7 +37,8 @@
         this.player.onNote = this.note;
         this.waits = []; // when the picture had to wait for data
         this.any = false; // the player may always choose a poorer picture
-        this.parts = false; // the TV could not play a recording whose end is still to come
+        this.partsUntil = 0; // the TV could not play a recording whose end is still to come
+        this.proven = false; // it could already
         this.anyUntil = 0; // until then the player may take a poorer picture
     }
 
@@ -121,7 +122,7 @@
         // Every fourth try takes the server's own list, in case ours is what does not open.
         var ask = { channel: this.channel.id, all: this.any || this.now() < this.anyUntil, plain: this.attempt % 4 === 3 };
         if (this.at) ask.at = this.at + 1000;
-        if (this.at && !this.parts) ask.whole = true;
+        if (this.at && this.now() >= this.partsUntil) ask.whole = true;
         this.api(this.at ? 'archive' : 'session', ask).then(function (s) {
             if (run !== self.run) {
                 self.api('expire', { id: s.id }).catch(function () {});
@@ -174,6 +175,7 @@
         if (this.archive) {
             this.at = this.archive.start + this.player.position();
             this.furthest = Math.max(this.furthest, this.at);
+            if (this.archive.whole && this.at > this.archive.now + 60000) this.proven = true;
             if (!(this.now() - this.kept < 5000)) this.remember();
         }
         if (this.attempt && this.now() - this.since > STABLE) this.attempt = 0;
@@ -256,8 +258,14 @@
         }
         // Past what there was at opening: that way does not work here. The copy that ends always did.
         if (this.archive && this.archive.whole && this.at > this.archive.now - 90000) {
-            this.parts = true;
-            this.note('recordings on air in parts from now on');
+            // It worked here before: a fault of the line, not of the TV. Twice in a row it may be this programme.
+            var often = this.now() - this.failedAt < 180000;
+            this.failedAt = this.now();
+            if (!this.proven || often) {
+                this.partsUntil = this.proven ? this.now() + 600000 : Infinity;
+                this.note('recordings on air in parts from now on');
+            }
+            this.api('why', {}).then(function (r) { if (r && r.text) self.note(r.text); }).catch(function () {});
         }
         this.leave();
         if (why === 'NOARCHIVE') {

@@ -16,5 +16,17 @@ let bad = 0; const test = async (n, f) => { try { await f(); console.log('OK  ',
     await test('without a length it ends where it ends now', async () => { const c = await l.open('https://x/top.m3u8', { close: true }); assert.equal(sum(await l.get(c.path.replace('index', '1'))), 96); });
     await test('the recording ended sooner: the piece is refused at once', async () => { const d = await l.open('https://x/top.m3u8', { close: true, length: 120 }); over = true; const t = Date.now(); assert.equal(await l.piece(d.path.replace('index.m3u8', '1-19.ts')), null); assert.ok(Date.now() - t < 500); });
     await test('other paths and keys are nothing', async () => { assert.equal(l.piece('/list/' + '0'.repeat(32) + '/1-1.ts'), null); assert.equal(l.piece('/list/x/1-1.ts'), null); assert.equal(l.get('/list/../1.m3u8'), null); });
+    await test('says why a piece did not come', async () => { assert.match(l.trouble.text, /piece 19: the recording ended at 16/); });
+    // Pieces through the app, from a server with faults.
+    const http = require('http'), { Web } = require('../app/service/web.js'), body = Buffer.alloc(300000, 7); let plan = [], asked = 0;
+    const cdn = http.createServer((q, r) => { asked++; const how = plan.shift(); if (how === 404) { r.writeHead(404); return r.end(); } if (how === 'reset') return q.socket.destroy(); if (how === 'cut') { r.writeHead(200, { 'Content-Length': body.length }); r.write(body.slice(0, 1000)); return setTimeout(() => q.socket.destroy(), 50); } r.writeHead(200, { 'Content-Length': body.length }); r.end(body); });
+    await new Promise(r => cdn.listen(0, '127.0.0.1', r)); const from = `http://127.0.0.1:${cdn.address().port}/p.ts`, w = new Web({ allowed: ['127.0.0.1'], insecure: true }); let why = '';
+    const app = http.createServer((q, r) => w.pipe(q.url === '/bad' ? 'http://example.com/' : from, r, x => { why = x; })); await new Promise(r => app.listen(0, '127.0.0.1', r));
+    const get = (path = '/', leave) => new Promise((ok, no) => { const q = http.get({ port: app.address().port, host: '127.0.0.1', path, agent: false }, r => { const c = []; r.on('data', d => c.push(d)); r.on('end', () => ok({ code: r.statusCode, size: Buffer.concat(c).length })); }); q.on('error', no); if (leave) setTimeout(() => q.abort(), leave); });
+    await test('a piece that fails comes at the next try', async () => { plan = [404, 'reset', 'cut']; asked = 0; const r = await get(); assert.deepEqual(r, { code: 200, size: body.length }); assert.equal(asked, 4); });
+    await test('no fault: asked for once', async () => { asked = 0; assert.equal((await get()).size, body.length); assert.equal(asked, 1); });
+    await test('the player left: nobody asks any more', async () => { plan = Array(9).fill(404); asked = 0; await get('/', 500).catch(() => {}); const n = asked; await new Promise(r => setTimeout(r, 1800)); assert.equal(asked, n); plan = []; });
+    await test('it never comes: refused, with the reason', async () => { plan = Array(9).fill(404); const r = await get(); assert.equal(r.code, 502); assert.match(why, /404, tries 7/); });
+    await test('another server is refused', async () => { assert.equal((await get('/bad')).code, 502); });
     console.log(bad ? bad + ' failed' : 'all passed'); process.exit(bad ? 1 : 0);
 })();

@@ -14,7 +14,7 @@ var Phone = require('./phone').Phone;
 var Remote = require('./remote').Remote;
 
 var PORT = 8391;
-var VERSION = '1.8.0';
+var VERSION = '1.8.1';
 var SHARED = 'https://mojatv.gameboosting.top'; // times of commercial breaks for every TV, see ads/collect.js
 var server = null;
 var others = []; // what else listens
@@ -119,6 +119,8 @@ function start(options, update) {
         sound: function (b) { return sound.ask(b); },
         soundDone: function () { return sound.done().then(function () { return {}; }); },
         day: function (b) { return platform.day(b.epg, Number(b.from), Number(b.to)).then(function (l) { return { programs: l }; }); },
+        // Why the last piece of a recording on air did not come.
+        why: function () { return { text: lists.trouble && Date.now() - lists.trouble.at < 90000 ? lists.trouble.text : '' }; },
         note: function (b) { return ads.note([].concat(b.lines || [])); },
         extend: function (b) { return platform.extend(String(b.id), Number(b.ms)); },
         expire: function (b) { return platform.expire(String(b.id), typeof b.place === 'number' ? Math.round(b.place) : -1); }
@@ -148,7 +150,7 @@ function start(options, update) {
         var piece = req.method === 'GET' && !origin && (host === '127.0.0.1' || host === 'localhost') && lists.piece(req.url);
         if (piece) {
             return piece.then(function (address) {
-                if (address) lists.web.pipe(address, res);
+                if (address) lists.web.pipe(address, res, function (why) { lists.failed(why); });
                 else send(404, {});
             });
         }
