@@ -8,11 +8,12 @@ var Platform = require('./platform').Platform;
 var Lists = require('./lists').Lists;
 var Web = require('./web').Web;
 var Ads = require('./ads').Ads;
+var Sound = require('./sound').Sound;
 var Phone = require('./phone').Phone;
 var Remote = require('./remote').Remote;
 
 var PORT = 8391;
-var VERSION = '1.5.0';
+var VERSION = '1.6.0';
 var server = null;
 
 // home.json, made by whoever builds the app: { "ads": { "host": "192.168.1.10", "port": 8112 } }
@@ -20,7 +21,7 @@ function home() {
     try {
         return JSON.parse(fs.readFileSync(path.join(__dirname, 'home.json'), 'utf8'));
     } catch (e) {
-        return {}; // no computer at home: everything works but the commercial breaks
+        return {}; // no computer at home: the TV looks for commercial breaks by itself, and there is no log
     }
 }
 
@@ -38,7 +39,8 @@ function start(options) {
     };
     var platform = new Platform(options);
     var lists = new Lists(new Web({ allowed: options.streams, insecure: options.insecure, ca: options.ca }));
-    var ads = new Ads(options.ads, platform);
+    var ads = new Ads(options.ads, platform, options.shortest);
+    var sound = new Sound(new Web({ allowed: options.streams, insecure: options.insecure, ca: options.ca }), ads);
     var phone = new Phone(options.phone);
     var remote = new Remote(options.remote && { port: options.remote.port, host: options.remote.host, version: VERSION });
     // plain: the server's own list, for a player that cannot open ours.
@@ -70,7 +72,7 @@ function start(options) {
     }
     var actions = {
         ping: function () {
-            return Promise.resolve({ version: VERSION, node: process.version, signedIn: !!platform.account });
+            return Promise.resolve({ version: VERSION, node: process.version, signedIn: !!platform.account, helper: !!options.ads });
         },
         login: function (b) {
             return platform.login(String(b.username || ''), String(b.password || ''), String(b.serial || '')).then(function () { return {}; });
@@ -101,6 +103,8 @@ function start(options) {
             });
         },
         ads: function (b) { return ads.find(Number(b.channel), Number(b.start), String(b.group), String(b.epg)); },
+        sound: function (b) { return sound.ask(b); },
+        soundDone: function () { return sound.done().then(function () { return {}; }); },
         day: function (b) { return platform.day(b.epg, Number(b.from), Number(b.to)).then(function (l) { return { programs: l }; }); },
         note: function (b) { return ads.note([].concat(b.lines || [])); },
         extend: function (b) { return platform.extend(String(b.id), Number(b.ms)); },
@@ -128,6 +132,7 @@ function start(options) {
                 res.end(text);
             }).catch(function () { send(502, {}); });
         }
+        if (req.method === 'GET' && req.headers['x-moja-tv'] === '1' && (host === '127.0.0.1' || host === 'localhost') && sound.send(req.url, res)) return;
         if (req.headers['x-moja-tv'] !== '1' || (host !== '127.0.0.1' && host !== 'localhost')) return send(403, { error: 'FORBIDDEN' });
         var name = req.url.replace(/^\/api\//, '').split('?')[0];
         if (req.method !== 'POST' || !actions.hasOwnProperty(name)) return send(404, { error: 'UNKNOWN' });

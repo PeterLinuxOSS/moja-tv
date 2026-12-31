@@ -4,7 +4,8 @@
     var LIST = [
         { id: 'quality', name: 'Kvalita obrazu', values: [['best', 'Najlepšia'], ['auto', 'Podľa internetu']], about: 'Najlepšia drží vždy najostrejší obraz. Ak sa ti často načítava, skús „Podľa internetu“: televízor si obraz zhorší sám, keď linka nestíha.' },
         { id: 'step', name: 'Krok pretáčania', values: [[10, '10 s'], [30, '30 s'], [60, '1 min']], about: 'O koľko sa posunie obraz po jednom stlačení ◀ alebo ▶. Keď tlačidlo podržíš, kroky sa zväčšujú samy.' },
-        { id: 'ads', name: 'Reklamy v archíve', values: [[true, 'Vyznačiť'], [false, 'Nevyznačovať']], about: 'Červené pásma na časovej osi a tlačidlo na pretočenie reklamy. Hľadá ich počítač doma, bez neho sa nezobrazia.' },
+        { id: 'ads', name: 'Reklamy v archíve', values: [[true, 'Vyznačiť'], [false, 'Nevyznačovať']], about: 'Červené pásma na časovej osi a tlačidlo na pretočenie reklamy. Televízor ich hľadá podľa zvuku a pamätá si, čo už počul. Pri prvých filmoch na to stiahne navyše asi 500 MB, neskôr menej.' },
+        { id: 'finder', name: 'Reklamy hľadá', values: [['home', 'Počítač doma'], ['tv', 'Televízor']], about: 'Počítač doma je rýchlejší a vidí aj obraz. Televízor to zvládne sám, len podľa zvuku.' },
         { id: 'idle', name: 'Vypnúť, keď nikto nepozerá', values: [[0, 'Nikdy'], [2, '2 h'], [4, '4 h'], [8, '8 h']], about: 'Ak tak dlho nestlačíš žiadne tlačidlo, appka sa spýta, či ešte pozeráš. Bez odpovede prehrávanie zastaví.' },
         { id: 'remote', name: 'Home Assistant', values: [[false, 'Vypnutý'], [true, 'Zapnutý']], about: 'Televízor sa dá ovládať z Home Assistanta v domácej sieti: kanál, pauza, reklamy. Zapni to a pridaj v ňom integráciu Moja TV.' },
         { id: 'log', name: 'Denník na hľadanie chýb', values: [[true, 'Zapnutý'], [false, 'Vypnutý']], about: 'Výpadky, chyby a posledné tlačidlá sa posielajú iba na počítač doma. Heslo ani e-mail v ňom nie sú.' }

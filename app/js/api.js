@@ -2,6 +2,7 @@
 (function () {
     var base = location.protocol === 'file:' || !/^(localhost|127\.0\.0\.1)$/.test(location.hostname) ? 'http://127.0.0.1:8391' : '';
 
+    window.apiBase = base;
     window.onApiFail = null; // (name, error, milliseconds), for the log
 
     window.api = function (name, body) {

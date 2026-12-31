@@ -31,7 +31,7 @@ async function one(seed, slot, browser) {
         if (!ok) { await fail('does not play again'); continue; }
         await sleep(900); if (m.sessions.size !== 1) { for (let i = 0; i < 22 && m.sessions.size !== 1; i++) await sleep(1000); if (m.sessions.size !== 1) await fail(m.sessions.size + ' streams open'); }
         await press('F1'); s = await see(); if (!s.bar) { await press('ArrowDown'); await sleep(200); s = await see(); }
-        if (/^\d+:\d+:\d+/.test(s.time)) { const n = t => t.split(':').reduce((a, b, i) => a + b * [3600, 60, 1][i], 0), at = n(s.time), a = n(s.from), b = n(s.to); if (s.from && (at < a - 1 || at > b + 61)) await fail('the bar shows another programme'); if (Math.abs(at) && s.marks.some(q => q[0] < -.1 || q[0] + q[1] > 100.1)) await fail('a mark off the line'); }
+        if (/^\d+:\d+:\d+/.test(s.time)) { const n = t => t.split(':').reduce((a, b, i) => a + b * [3600, 60, 1][i], 0), a = n(s.from), late = x => x + (x < a - 43200 ? 86400 : 0), at = late(n(s.time)), b = late(n(s.to)); if (s.from && (at < a - 1 || at > b + 61)) await fail('the bar shows another programme'); if (Math.abs(at) && s.marks.some(q => q[0] < -.1 || q[0] + q[1] > 100.1)) await fail('a mark off the line'); }
         await press('Escape');
     }
     await sleep(3000); const notes = m.notes || [];

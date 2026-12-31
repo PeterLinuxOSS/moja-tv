@@ -20,7 +20,9 @@ function mock(port, second) {
                 if (f.endsWith('.m3u8') && !m.sessions.has(token)) { res.writeHead(403); return res.end(); }
                 const list = t => { res.writeHead(200, { 'Content-Type': 'application/vnd.apple.mpegurl', 'Access-Control-Allow-Origin': '*' }); res.end(t); };
                 if (u.pathname.includes('/poor-')) m.poor = (m.poor || 0) + 1;
-                if (/top\.m3u8$/.test(f)) { const name = f.endsWith('livetop.m3u8') ? 'live' : 'arch'; return list(`#EXTM3U\n#EXT-X-STREAM-INF:BANDWIDTH=100000,RESOLUTION=160x90\npoor-${name}.m3u8?token=${token}\n#EXT-X-STREAM-INF:BANDWIDTH=300000,RESOLUTION=320x180\n${name}.m3u8?token=${token}\n`); }
+                if (/top\.m3u8$/.test(f)) { const name = f.endsWith('livetop.m3u8') ? 'live' : 'arch'; return list(`#EXTM3U\n${m.sound && name === 'arch' ? `#EXT-X-MEDIA:TYPE=AUDIO,GROUP-ID="a",NAME="x",URI="sound.m3u8?token=${token}"\n` : ''}#EXT-X-STREAM-INF:BANDWIDTH=100000,RESOLUTION=160x90\npoor-${name}.m3u8?token=${token}\n#EXT-X-STREAM-INF:BANDWIDTH=300000,RESOLUTION=320x180\n${name}.m3u8?token=${token}\n`); }
+                if (/sound\d*\.(m3u8|ts)$/.test(f) && m.noSound) { res.writeHead(403); return res.end(); }
+                if (f.endsWith('sound.m3u8')) { const at = m.starts[token], n = ((at - m.shift) / 600e3 % 4 + 4) % 4, l = fs.readFileSync(path.join(HLS, `sound${n}.m3u8`), 'utf8'); (m.heard = m.heard || []).push(at); return list(l); }
                 const age = Date.now() - m.archived;
                 if (f.endsWith('arch.m3u8') && age < 600e3) { const l = fs.readFileSync(f, 'utf8').replace('#EXT-X-PLAYLIST-TYPE:VOD', '#EXT-X-PLAYLIST-TYPE:EVENT').split('#EXTINF'); return list(l.slice(0, 1 + Math.floor(age / 6000)).join('#EXTINF')); }
                 if (!fs.existsSync(f)) { res.writeHead(404); return res.end(); }
@@ -62,7 +64,7 @@ function mock(port, second) {
             // half: programmes of five minutes, each recording goes on over the next one
             if (name === 'getRecordingOnChannelAtTime' && m.half) { const t = Math.floor((val('c0-param1') - m.shift) / T * 2) * T / 2 + m.shift, id = 5e9 + Math.round(t / 1000) % 1e9; (m.recs = m.recs || {})[id] = t; return ok({ id, startTime: '@D' + t, stopTime: '@D' + (t + T) }); }
             if (name === 'getRecordingOnChannelAtTime') { const t = slot(val('c0-param1')) * T + m.shift; return ok(val('c0-param0') === 1003 || m.noArchive ? null : { id: val('c0-param0') * 1e6 + slot(t) % 1e6, startTime: '@D' + t, stopTime: '@D' + (t + T) }); }
-            if (name === 'createRecordingSession') { const id = val('c0-param0'), hi = Math.floor(slot(Date.now()) / 1e6) * 1e6, t = m.recs && m.recs[id] || (hi + id % 1e6) * T + m.shift; const s = 'a' + (++m.created); m.sessions.set(s, id); m.most = Math.max(m.most || 0, m.sessions.size); m.archived = t; return ok({ id: s, playbackUrl: `${a}/cdn/top.m3u8?token=${s}`, end: '@D' + (Date.now() + 902000), recordingStart: '@D' + t, recordingEnd: '@D' + (t + T), skipForwardAllowed: m.forbid ? false : id < 1002e6 && id >= 1001e6 ? false : true, skipForwardGracePeriodSeconds: 1, maxPauseDuration: 300, bookmark: (m.places || {})[id] || 0 }); }
+            if (name === 'createRecordingSession') { const id = val('c0-param0'), hi = Math.floor(slot(Date.now()) / 1e6) * 1e6, t = m.recs && m.recs[id] || (hi + id % 1e6) * T + m.shift; const s = 'a' + (++m.created); m.sessions.set(s, id); m.most = Math.max(m.most || 0, m.sessions.size); m.archived = t; (m.starts = m.starts || {})[s] = t; return ok({ id: s, playbackUrl: `${a}/cdn/top.m3u8?token=${s}`, end: '@D' + (Date.now() + 902000), recordingStart: '@D' + t, recordingEnd: '@D' + (t + T), skipForwardAllowed: m.forbid ? false : id < 1002e6 && id >= 1001e6 ? false : true, skipForwardGracePeriodSeconds: 1, maxPauseDuration: 300, bookmark: (m.places || {})[id] || 0 }); }
             if (name === 'extendSession') return m.sessions.has(val('c0-param0')) ? ok('@D' + (Date.now() + val('c0-param1'))) : bad('x', 'gone');
             if (name === 'expireSession') { const id = m.sessions.get(val('c0-param0')), pl = val('c0-param1'); if (id && pl >= 0) (m.places = m.places || {})[id] = pl; m.sessions.delete(val('c0-param0')); return ok(null); }
             return bad('x', 'unknown');
@@ -72,9 +74,24 @@ function mock(port, second) {
     m.close = () => server.close();
     return m;
 }
+// The sound of four programmes: each has its own music, and breaks with the same commercials in another order,
+// with something new in the middle, as in real ones.
+const BREAK = [[150, 270], [390, 510]];
+function sounds() {
+    const R = 16000, rnd = s => () => (s = Math.imul(s ^ s >>> 15, 2246822519) + 0x9e3779b9 | 0, ((s ^ s >>> 13) >>> 0) / 4294967296);
+    // Noise with a hill somewhere else every quarter of a second: as full of detail as speech or music.
+    const music = (seed, seconds) => { const r = rnd(seed), o = new Int16Array(seconds * R); let c = 0, y1 = 0, y2 = 0; for (let i = 0; i < o.length; i++) { if (i % 4000 === 0) c = 1.9 * Math.cos(2 * Math.PI * (300 + 2700 * r()) / R); const y = 1500 * (r() - .5) + c * y1 - .9025 * y2; y2 = y1; y1 = y; o[i] = y; } return o; };
+    const ads = Array.from({ length: 16 }, (_, i) => music(1000 + i, 15));
+    return Promise.all([0, 1, 2, 3].map(n => new Promise(done => {
+        const pcm = music(77 + n, 600);
+        BREAK.forEach(([a], k) => { for (let i = 0; i < 8; i++) pcm.set(ads[k * 8 + (i * 3 + n) % 8], (a + n * 7 + i * 15) * R); pcm.set(music(500 + n * 2 + k, 8), (a + n * 7 + 56) * R); });
+        const f = spawn(process.env.FFMPEG || 'C:/ffmpeg/bin/ffmpeg.exe', ['-loglevel', 'error', '-y', '-f', 's16le', '-ar', String(R), '-ac', '1', '-i', 'pipe:0', '-ac', '2', '-ar', '48000', '-c:a', 'aac', '-b:a', '128k', '-f', 'hls', '-hls_time', '6', '-hls_playlist_type', 'vod', path.join(HLS, `sound${n}.m3u8`)]);
+        f.on('close', done); f.stdin.end(Buffer.from(pcm.buffer));
+    })));
+}
 function stream() {
     fs.rmSync(HLS, { recursive: true, force: true }); fs.mkdirSync(HLS);
     require('child_process').execFileSync(process.env.FFMPEG || 'C:/ffmpeg/bin/ffmpeg.exe', ['-loglevel', 'error', '-f', 'lavfi', '-i', 'testsrc2=size=320x180:rate=10:duration=600', '-c:v', 'libx264', '-preset', 'ultrafast', '-pix_fmt', 'yuv420p', '-g', '20', '-b:v', '200k', '-f', 'hls', '-hls_time', '6', '-hls_playlist_type', 'vod', path.join(HLS, 'arch.m3u8')]);
     return spawn(process.env.FFMPEG || 'C:/ffmpeg/bin/ffmpeg.exe', ['-loglevel', 'error', '-re', '-f', 'lavfi', '-i', 'testsrc2=size=640x360:rate=25', '-f', 'lavfi', '-i', 'sine=frequency=300', '-c:v', 'libx264', '-preset', 'ultrafast', '-pix_fmt', 'yuv420p', '-g', '50', '-b:v', '400k', '-c:a', 'aac', '-ar', '48000', '-f', 'hls', '-hls_time', '2', '-hls_list_size', '6', '-hls_flags', 'delete_segments', path.join(HLS, 'live.m3u8')], { stdio: 'inherit' });
 }
-module.exports = { mock, stream };
+module.exports = { mock, stream, sounds, BREAK };

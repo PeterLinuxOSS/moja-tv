@@ -24,7 +24,7 @@ Neoficiálna appka pre televízory **Samsung (Tizen)**: živé vysielanie a arch
 | Menu | obraz beží ďalej v okne; nastavenia, prehľad tlačidiel, informácie o appke |
 | Výpadky | stream sa obnoví sám, bez zásahu diváka |
 | Home Assistant | televízor ako prehrávač: kanál, pauza, archív, reklamy (voliteľné) |
-| Reklamy v archíve | pásma na časovej osi a tlačidlo na pretočenie (voliteľné, treba počítač doma) |
+| Reklamy v archíve | pásma na časovej osi a tlačidlo na pretočenie; hľadá ich sám televízor |
 
 Pri staniciach, ktoré nedovoľujú pretáčať dopredu, platí ich obmedzenie aj tu.
 Výnimkou je pretočenie celej reklamy.
@@ -58,8 +58,8 @@ Reklama, ktorá ešte beží naživo, sa pretočiť nedá. Appka vtedy ponúkne 
 4. Nainštalovať:
 
 ```
-tizen package -t wgt -s <profil> -- MojaTV-1.5.0.wgt
-tizen install -n MojaTV-1.5.0.wgt -t <televízor>
+tizen package -t wgt -s <profil> -- MojaTV-1.6.0.wgt
+tizen install -n MojaTV-1.6.0.wgt -t <televízor>
 ```
 
 Skúšané na jedinom televízore: Samsung Q90R (2019), Tizen 5.0.
@@ -94,10 +94,21 @@ python build.py
 
 Stačí Python 3. Výsledok je v `build/`.
 
-## Hľadanie reklám (voliteľné)
+## Hľadanie reklám
 
-TV sama obraz čítať nevie, robí to malá služba na počítači doma.
-Bez nej appka funguje, len bez pásiem reklám.
+Televízor ich nájde **sám**, podľa zvuku. Nič netreba nastavovať.
+
+- Reklamy, upútavky a znelky znejú viackrát, film iba raz. Appka porovná zvuk nahrávky s inými reláciami tej istej stanice.
+- Žiadny zoznam reklám nemá, nové nájde rovnako ako staré.
+- Čo už počula, si pamätá (40 relácií). S každou ďalšou je hľadanie presnejšie a sťahuje sa menej.
+- Reprízu od reklamy odlíši podľa dĺžky.
+- Sťahuje len zvuk, asi 1 až 1,5 MB na minútu relácie, iba keď obraz hrá bez problémov.
+
+Vypne sa v **Nastavenia → Reklamy v archíve**.
+
+### Počítač doma (voliteľné)
+
+Je rýchlejší a okrem zvuku vidí aj obraz (vekovú značku). Prepína sa v **Nastavenia → Reklamy hľadá**.
 
 1. Na počítači s Linuxom: `python3`, `numpy`, `ffmpeg`, súbory z priečinka [`ads`](ads).
 2. V `moja-tv-ads.service` nastaviť `ADS_BIND` na adresu počítača.
@@ -126,7 +137,7 @@ Bez nastaveného počítača doma sa nič neposiela ani neukladá.
 |---|---|
 | `app/js` | obrazovka, prehrávanie, obnova streamu |
 | `app/service` | služba na TV: prihlásenie, kanály, archív |
-| `ads` | hľadanie reklám |
+| `ads` | hľadanie reklám na počítači doma |
 | `custom_components` | integrácia pre Home Assistant |
 | `test` | testy s vlastným testovacím serverom, bez účtu |
 

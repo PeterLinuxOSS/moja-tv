@@ -1,6 +1,6 @@
 const PW = process.env.PW; const { chromium } = require(PW);
-const PART = process.argv[2]; const P = { A: 9800, B: 9810, C: 9820, D: 9830, E: 9840, F: 9850, G: 9860, H: 9870, I: 9880, J: 9890, K: 9900 }[PART];
-const { mock, stream } = require('./mock.cjs'); const dev = require('../dev.cjs');
+const PART = process.argv[2]; const P = { A: 9800, B: 9810, C: 9820, D: 9830, E: 9840, F: 9850, G: 9860, H: 9870, I: 9880, J: 9890, K: 9900, L: 9910 }[PART];
+const { mock, stream, BREAK } = require('./mock.cjs'); const dev = require('../dev.cjs');
 const assert = require('assert'); const fs = require('fs'); const path = require('path');
 const SHOT = path.join(__dirname, 'shots'); fs.mkdirSync(SHOT, { recursive: true });
 (async () => {
@@ -10,7 +10,7 @@ const SHOT = path.join(__dirname, 'shots'); fs.mkdirSync(SHOT, { recursive: true
         q.on('data', d => t += d);
         q.on('end', () => { const b = JSON.parse(t); if (q.url === '/note') { m.notes = (m.notes || []).concat(b.lines); return r.end('{}'); } (m.ads = m.ads || []).push(Object.assign({ path: q.url }, b)); const learnt = m.ads.filter(x => x.path === '/learn').length; r.end(JSON.stringify(q.url === '/learn' ? {} : m.onAir ? { length: (Date.now() - b.at) / 1000 - 15, ads: [[(m.onAir - b.at) / 1000, m.breakEnd ? (m.breakEnd - b.at) / 1000 : (Date.now() - b.at) / 1000 - 15]], want: 0 } : { length: 600, ads: [[120, b.quick ? 240 : 300]], want: b.quick ? 1 : Math.max(0, 2 - learnt) })); });
     }).listen(P + 3, '127.0.0.1');
-    dev(P, { base: 'http://127.0.0.1:' + (P + 1), allowed: ['127.0.0.1', 'localhost'], streams: ['127.0.0.1'], insecure: true, ads: /[DFGHIK]/.test(PART) && { host: '127.0.0.1', port: P + 3, shortest: 60e3 }, remote: PART === 'K' && { host: '127.0.0.1', port: P + 4 }, phone: PART === 'J' && { host: '127.0.0.1', port: P + 4 }, port: P + 2 });
+    dev(P, { base: 'http://127.0.0.1:' + (P + 1), allowed: ['127.0.0.1', 'localhost'], streams: ['127.0.0.1'], insecure: true, ads: /[DFGHIK]/.test(PART) && { host: '127.0.0.1', port: P + 3, shortest: 60e3 }, shortest: 60e3, remote: PART === 'K' && { host: '127.0.0.1', port: P + 4 }, phone: PART === 'J' && { host: '127.0.0.1', port: P + 4 }, port: P + 2 });
     const sleep = ms => new Promise(r => setTimeout(r, ms));
     try {
         browser = await chromium.launch({ executablePath: process.env.BROWSER_EXE, headless: true, args: ['--autoplay-policy=no-user-gesture-required'] });
@@ -149,6 +149,27 @@ const SHOT = path.join(__dirname, 'shots'); fs.mkdirSync(SHOT, { recursive: true
             await test('the next programme follows by itself', async () => { const title = await text('bar-title'), was = m.archived; await page.evaluate(() => { for (let i = 0; i < 12; i++) { const e = new Event('keydown'); e.keyCode = 417; document.dispatchEvent(e); } }); await until(async () => m.archived === was + 600e3, 20000, 'the next one'); await plays(8000, 'next'); await near(1, 5); assert.notEqual(await text('bar-title'), title); });
             await test('back opens the programmes, green returns to live', async () => { await press('Escape'); if (!(await vis('menu'))) await press('Escape'); assert.ok(await vis('menu')); await until(async () => /Včera|Dnes/.test(await text('d-time')), 5000, 'list'); await press('Escape', 3); assert.ok(!(await vis('menu')) && !(await vis('leave'))); await press('F3'); await plays(8000, 'live'); await press('ArrowRight'); assert.match(await text('bar-when'), /Naživo/); assert.match(await text('bar-buttons'), /Od začiatku/); await press('Escape'); });
         }
+        if (PART === 'L') {
+            // Without a computer at home: the TV looks for the breaks by itself, from the sound only.
+            m.sound = true; const marks = () => page.evaluate(() => [...document.querySelectorAll('#bar-ads i')].map(x => [parseFloat(x.style.left), parseFloat(x.style.width)])); const press = async k => { await page.keyboard.press(k); await sleep(150); };
+            const lines = []; page.on('response', async r => { if (/api\/(sound|soundDone)/.test(r.url())) lines.push(r.url().split('/').pop() + ' ' + (await r.text().catch(() => '')).slice(0, 60)); }); await page.evaluate(() => { const w = XMLHttpRequest.prototype.open; window.asked = []; XMLHttpRequest.prototype.open = function (a, u) { asked.push(u); return w.apply(this, arguments); }; });
+            const older = async n => { await list(); await press('ArrowRight'); await until(async () => /Relácia/.test(await text('d-title')), 5000, 'programme'); await until(async () => { const w = await text('d-time'); if (/Včera/.test(w)) return true; await press(/Dnes|Zajtra/.test(w) ? 'PageUp' : 'PageDown'); await sleep(200); }, 8000, 'yesterday'); for (let i = 0; i < n; i++) await press('ArrowUp'); while (/nedostup|archíve nie/i.test(await text('d-next'))) await press('ArrowUp'); await press('Enter'); await plays(12000, 'archive'); };
+            await test('finds both breaks from the sound, comparing with other programmes', async () => {
+                await older(2); await until(async () => { if (!(await vis('bar'))) await press('ArrowUp'); return (await marks()).length === 2; }, 45000, 'marks').catch(async e => { console.log(JSON.stringify(await marks()), lines.join(' / '), m.heard, await text('bar-title')); throw e; });
+                const at = m.heard[0], n = ((at - m.shift) / 600e3 % 4 + 4) % 4, w = await marks();
+                BREAK.forEach(([a, b], i) => { assert.ok(Math.abs(w[i][0] * 6 - a - n * 7) < 8, 'start ' + w[i]); assert.ok(Math.abs(w[i][1] * 6 - (b - a)) < 12, 'length ' + w[i]); });
+                await page.screenshot({ path: path.join(SHOT, '21-by-sound.png') });
+            });
+            await test('at most one more is borrowed at a time, all are given back', async () => { await until(async () => m.sessions.size === 1 && new Set(m.heard).size >= 6, 30000, 'given back'); await sleep(1500); assert.ok(m.most <= 2, 'sessions ' + m.most); assert.ok(new Set(m.heard).size <= 6, 'programmes ' + new Set(m.heard).size); });
+            await test('the picture was not opened for it, only the sound', async () => { const u = await page.evaluate(() => asked.filter(x => /\.ts/.test(x))); assert.ok(u.length > 100 && u.every(x => /sound\d/.test(x)), String(u.length)); });
+            await test('what was heard is kept over a restart', async () => {
+                const before = await page.evaluate(() => new Promise(r => { const q = indexedDB.open('sound', 1); q.onsuccess = () => { const g = q.result.transaction('programmes').objectStore('programmes').getAll(); g.onsuccess = () => r(g.result.map(p => p.prints[0].length)); }; })); assert.ok(before.length >= 3 && before.every(x => x > 18000), String(before));
+                await page.reload(); await page.evaluate(() => { const w = XMLHttpRequest.prototype.open; window.asked = []; XMLHttpRequest.prototype.open = function (a, u) { asked.push(u); return w.apply(this, arguments); }; }); await plays(15000, 'start');
+                await older(2); await until(async () => { if (!(await vis('bar'))) await press('ArrowUp'); return (await marks()).length === 2; }, 12000, 'marks again'); assert.equal((await page.evaluate(() => asked.filter(x => /\.ts/.test(x)))).length, 0);
+            });
+            await test('leaving in the middle gives everything back', async () => { await older(9); await sleep(700); await list(); await press('ArrowDown'); await press('Enter'); await plays(12000, 'live'); await until(async () => m.sessions.size === 1, 15000, 'one session'); });
+            await test('sound that cannot be opened does no harm', async () => { m.noSound = true; await page.keyboard.press('ArrowUp'); await older(14); await sleep(3000); assert.ok(await runs()); assert.equal((await marks()).length, 0); m.noSound = false; });
+        }
         if (PART === 'F') {
             await test('a break can be skipped where other skipping is not allowed', async () => {
                 m.forbid = true; m.places = new Proxy({}, { get: () => 130000 });
@@ -207,8 +228,8 @@ const SHOT = path.join(__dirname, 'shots'); fs.mkdirSync(SHOT, { recursive: true
                 await press('ArrowLeft'); await press('ArrowUp'); assert.equal(await lit('#pages .on'), 'O appke'); assert.match(await text('rows'), /PeterLinuxOSS/); assert.match(await text('rows'), /Počítač doma/);
                 await press('ArrowUp'); assert.equal(await lit('#pages .on'), 'Nastavenia'); await press('Enter'); assert.equal(await text('d-title'), 'Kvalita obrazu');
                 const n = m.created; await press('Enter'); assert.equal(await chosen('Kvalita obrazu'), 'Podľa internetu'); await until(async () => m.created === n + 1, 5000, 'opened with every quality'); await plays(10000, 'picture');
-                await press('ArrowDown'); await press('Enter'); assert.equal(await chosen('Krok pretáčania'), '30 s'); await press('ArrowDown'); await press('ArrowDown'); await press('Enter'); assert.equal(await chosen('Vypnúť, keď nikto nepozerá'), '2 h');
-                await page.screenshot({ path: path.join(SHOT, '14-settings.png') }); assert.deepEqual(await page.evaluate(() => JSON.parse(localStorage.getItem('settings'))), { quality: 'auto', step: 30, idle: 2 });
+                await press('ArrowDown'); await press('Enter'); assert.equal(await chosen('Krok pretáčania'), '30 s'); await press('ArrowDown'); await press('ArrowDown'); await press('Enter'); assert.equal(await chosen('Reklamy hľadá'), 'Televízor'); await press('Enter'); assert.equal(await chosen('Reklamy hľadá'), 'Počítač doma'); await press('ArrowDown'); await press('Enter'); assert.equal(await chosen('Vypnúť, keď nikto nepozerá'), '2 h');
+                await page.screenshot({ path: path.join(SHOT, '14-settings.png') }); assert.deepEqual(await page.evaluate(() => JSON.parse(localStorage.getItem('settings'))), { quality: 'auto', step: 30, finder: 'home', idle: 2 });
             });
             await test('signing out asks first', async () => { await until(async () => { if ((await text('d-title')) === 'Odhlásiť sa') return true; await press('ArrowDown'); }, 4000, 'row'); await press('Enter'); assert.match(await text('leave'), /Odhlásiť sa/); await press('Escape'); assert.ok(await vis('menu') && !(await vis('signin')) && !(await vis('leave'))); });
             await test('back from the settings step by step', async () => { await press('Escape'); assert.equal(await lit('#pages .on'), 'Nastavenia'); await press('ArrowUp'); assert.ok(await vis('remote')); await page.screenshot({ path: path.join(SHOT, '15-keys.png') }); await press('Escape'); assert.match(await text('leave'), /Ukončiť/); await press('Escape'); assert.ok(!(await vis('menu')) && !(await vis('leave'))); assert.equal(await page.evaluate(() => document.getElementById('video').getBoundingClientRect().width), 1920); });

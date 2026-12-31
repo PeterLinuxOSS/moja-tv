@@ -114,6 +114,7 @@ class Recording:
 # ---- the age mark
 
 LONGEST = 720  # no commercial break takes longer
+RERUN = 240  # seconds; commercials are not repeated in the same order for so long
 SOUND = 2500000  # bytes; a hundred of them must fit into the memory
 PIECE = 188 * 425  # enough for the first picture of a piece
 W, H, X = 120, 64, 520  # the corner of a 640 x 360 picture
@@ -254,23 +255,20 @@ def prints(pcm):
     return np.concatenate(out)
 
 
-def heard(q, r, later=0, block=96):
-    """For every print of q: whether the same three seconds are somewhere in r at another time.
-    later: by how many seconds r starts after q; recordings overlap and the same moment says nothing."""
-    order = np.argsort(r, kind='stable')
-    ranked = r[order]
+def alike(q, r, ranked, order, later, block):
+    """[(from, to, how much later in r)] of three-second blocks of q that are in r at another time."""
     lo, hi = np.searchsorted(ranked, q, 'left'), np.searchsorted(ranked, q, 'right')
     n = hi - lo
     ok = (n > 0) & (n <= 60) & (q != 0) & (q != 0xffffffff)
-    hits = np.zeros(len(q), bool)
     if not ok.any():
-        return hits
+        return []
     mine = np.repeat(np.nonzero(ok)[0], n[ok])
     k = np.arange(len(mine)) - np.repeat(np.cumsum(n[ok]) - n[ok], n[ok])
     d = order[np.repeat(lo[ok], n[ok]) + k] - mine
     far = np.abs(d + later * FPS) > 30 * FPS
     mine, d = mine[far], d[far]
     half = block // 2
+    places = []
     key, count = np.unique((mine // half).astype(np.int64) * 4000003 + (d + 2000000), return_counts=True)
     for x in key[count >= 3]:
         b, y = int(x // 4000003) * half, int(x % 4000003) - 2000000
@@ -278,6 +276,28 @@ def heard(q, r, later=0, block=96):
         if a + y < 0 or z + y > len(r) or z - a < half:
             continue
         if np.bitwise_count(q[a:z] ^ r[a + y:z + y]).mean() < 10.5:  # of 32 bits; chance gives 16
+            places.append((a, z, y))
+    return places
+
+
+def heard(rows, r, later=0, block=96):
+    """For every print of a recording: whether the same three seconds are somewhere in r at another time.
+    rows: the prints, and those half a step later. The same commercial seldom starts at the same fraction of a step.
+    later: by how many seconds r starts after q; recordings overlap and the same moment says nothing."""
+    order = np.argsort(r, kind='stable')
+    places = [p for q in rows for p in alike(q, r, r[order], order, later, block)]
+    hits, again = np.zeros(len(rows[0]), bool), np.zeros(len(rows[0]), bool)
+    # A long piece in the same order is the programme shown again, not commercials: nothing there counts.
+    long, rest = {}, []
+    for a, z, y in places:
+        long[y // 32] = long.get(y // 32, 0) + block // 2
+    for a, z, y in places:
+        if sum(long.get(y // 32 + k, 0) for k in (-1, 0, 1)) < RERUN * FPS:
+            rest.append((a, z))
+        else:
+            again[a:z] = True
+    for a, z in rest:
+        if not again[(a + z) // 2]:
             hits[a:z] = True
     return hits
 
@@ -328,7 +348,7 @@ class Programme:
         self.group, self.at = group, at
         self.lock = threading.Lock()
         self.pictures = {}  # index of the piece: corner
-        self.sound = np.zeros(0, np.uint32)
+        self.sound = np.zeros((2, 0), np.uint32)  # the second row half a step later
         self.read = 0  # pieces of sound
 
     def look(self, rec, until):
@@ -376,13 +396,14 @@ class Programme:
                 data = b''.join(data)
                 pcm = subprocess.run([FFMPEG, '-nostdin', '-loglevel', 'quiet', '-protocol_whitelist', 'pipe', '-i', 'pipe:0', '-vn', '-ac', '1', '-ar', str(RATE), '-f', 's16le', '-'],
                     input=data, stdout=subprocess.PIPE, timeout=120).stdout
-                p = prints(np.frombuffer(pcm[:len(pcm) // 2 * 2], '<i2'))
+                pcm = np.frombuffer(pcm[:len(pcm) // 2 * 2], '<i2')
                 start = round(part[0][0] * FPS)
                 end = round((pieces[a + 100][0] if a + 100 < len(pieces) else self.length) * FPS)
-                whole = np.zeros(end, np.uint32)
-                whole[:min(start, len(self.sound))] = self.sound[:start]
-                n = min(len(p), end - start)
-                whole[start:start + n] = p[:n]
+                whole = np.zeros((2, end), np.uint32)
+                whole[:, :min(start, self.sound.shape[1])] = self.sound[:, :start]
+                for row in (0, 1):
+                    p = prints(pcm[row * HOP // 2:])[:end - start]
+                    whole[row, start:start + len(p)] = p
                 self.sound = whole
                 self.read = a + len(part)
 
@@ -429,6 +450,8 @@ def restore():
             z = np.load(os.path.join(STORE, f))
             p = known[f[:-4]] = Programme(str(z['group']), int(z['at']))
             p.sound, p.read = z['sound'], int(z['read'])
+            if p.sound.ndim == 1:  # from an older version
+                p.sound = np.stack([p.sound, np.zeros_like(p.sound)])
         except Exception:
             os.unlink(os.path.join(STORE, f))
 
@@ -456,12 +479,12 @@ def find(name, group, at, url, quick=False):
             if p.read != before:
                 save(name, p)
         with guard:
-            others = [o for k, o in known.items() if k != name and o.group == group and len(o.sound)]
+            others = [o for k, o in known.items() if k != name and o.group == group and o.sound.shape[1]]
         # Commercials change within days; the nearest programmes say the most.
         others.sort(key=lambda o: abs(o.at - at))
-        hits = heard(p.sound, p.sound)
-        for o in others[:12]:
-            hits |= heard(p.sound, o.sound, (o.at - at) / 1000)
+        hits = heard(p.sound, p.sound[0])
+        for o in others[:KEEP]:
+            hits |= heard(p.sound, o.sound[0], (o.at - at) / 1000)
         # At night there are other commercials.
         near = sum(abs(o.at - at) < 36 * 3600e3 and 7 <= time.localtime(o.at / 1000).tm_hour <= 22 for o in others)
         return {'ads': together(found or [], loud(hits), p.length, hits if near >= 3 else None), 'length': p.length, 'mark': found is not None, 'want': max(0, 4 - near), 'partial': p.partial}

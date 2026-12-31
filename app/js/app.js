@@ -451,7 +451,14 @@
 
     var QUALITY = { 2160: '4K', 1080: 'Full HD', 720: 'HD' };
 
-    // ---- commercial breaks of a recording, found by the computer at home
+    // ---- commercial breaks of a recording, found by the computer at home or by the TV itself
+
+    var listener = createListener({
+        api: api,
+        base: apiBase,
+        note: function (text) { log.write(text); },
+        calm: function () { return (keeper.playing || keeper.paused) && !keeper.gathering; }
+    });
 
     var AD_STATIONS = /mark[ií]za|doma|dajto|joj(?! ?cinema)/i;
     var breaks = {}; // channel-start of the recording: { session, list, state, asked }
@@ -479,7 +486,8 @@
 
     // Every answer is better than the one before; the last one says there is no more.
     function askBreaks(mine, channel, what) {
-        api('ads', what).then(function (r) {
+        function wanted() { return !!keeper.at && playing === channel && settings.ads; }
+        (about.helper && settings.finder === 'home' ? api('ads', what) : listener.ask(what, wanted)).then(function (r) {
             mine.list = r.ads;
             mine.until = r.until || 0;
             mine.stop = r.stop || 0;
@@ -1048,7 +1056,7 @@
 
     function pageRows() {
         if (page === 'settings') {
-            return settings.list.filter(function (s) { return s.id === 'log' ? !log.none : s.id !== 'remote' || !remote.none; }).concat({ id: 'out', name: 'Odhlásiť sa', about: 'Appka zabudne účet na tomto televízore. Obľúbené kanály a nastavenia ostanú.' });
+            return settings.list.filter(function (s) { return s.id === 'log' ? !log.none : s.id === 'finder' ? about.helper && settings.ads : s.id !== 'remote' || !remote.none; }).concat({ id: 'out', name: 'Odhlásiť sa', about: 'Appka zabudne účet na tomto televízore. Obľúbené kanály a nastavenia ostanú.' });
         }
         if (page === 'about') {
             var tall = height();
@@ -1126,7 +1134,8 @@
     function changed(id) {
         log.step('set ' + id + ' ' + settings[id]);
         if (id === 'log') log.quiet = !settings.log;
-        if (id === 'ads') needBreaks();
+        if (id === 'finder') breaks = {}; // the other one looks from the beginning
+        if (id === 'ads' || id === 'finder') needBreaks();
         if (id === 'remote') {
             if (settings.remote) remote.start();
             else {
@@ -1463,6 +1472,7 @@
     notice('Spúšťam…');
     startService().then(function (r) {
         about.version = r.version;
+        about.helper = r.helper;
         log.write('app started, version ' + r.version + ', ' + (/Tizen [\d.]+/.exec(navigator.userAgent) || ['computer'])[0]);
         if (!account && !r.signedIn) return signIn();
         return (r.signedIn ? Promise.resolve() : api('login', account).catch(function (e) {

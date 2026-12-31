@@ -1,15 +1,15 @@
 'use strict';
-// Asks the computer at home where the commercial breaks of a recording are. The TV cannot read the picture itself.
-// Without that computer the app works as before, only without the marks.
+// Asks the computer at home where the commercial breaks of a recording are.
+// Without that computer the TV looks for them by itself, from the sound only: sound.js here and listen.js of the screen part.
 // The answer gets better in steps: the picture first, then the sound, then the sound compared with
 // programmes before and after. Each call of find() is one step; more: true means that another one is worth it.
 var http = require('http');
 
 var NEIGHBOURS = 4;
 
-function Ads(address, platform) {
+function Ads(address, platform, shortest) {
     this.address = address; // { host, port } or nothing
-    this.shortest = address && address.shortest || 25 * 60e3;
+    this.shortest = address && address.shortest || shortest || 25 * 60e3;
     this.platform = platform;
     this.items = {}; // channel-start of a recording: how far its search is
     this.last = null; // the recording being watched
@@ -66,10 +66,10 @@ Ads.prototype.ask = function (path, body) {
     });
 };
 
-// Shows the computer one more programme of the same channel. Resolves with false when there is none left.
-Ads.prototype.teach = function (it, group, epg) {
+// Borrows one more programme of the same channel. Resolves with null when there is none left,
+// with { missing: start } when it cannot be had. known: starts of programmes that are not needed.
+Ads.prototype.next = function (it, epg, known) {
     var self = this;
-    if (it.tried.length >= NEIGHBOURS) return Promise.resolve(false);
     // The nearest ones first; at night there are other commercials.
     function far(p) {
         var hour = new Date(p.start).getHours();
@@ -79,13 +79,23 @@ Ads.prototype.teach = function (it, group, epg) {
         var next = list.filter(function (p) {
             var long = p.stop - p.start;
             return !p.blocked && long >= self.shortest && long < 200 * 60e3 && p.stop < Date.now() - 300e3 &&
-                (p.stop <= it.start + 60e3 || p.start >= it.stop - 60e3) && it.tried.indexOf(p.start) < 0;
+                (p.stop <= it.start + 60e3 || p.start >= it.stop - 60e3) && it.tried.indexOf(p.start) < 0 &&
+                !known.some(function (k) { return Math.abs(k - p.start) < 60e3; });
         }).sort(function (a, b) { return far(a) - far(b); })[0];
-        if (!next) return false;
+        if (!next) return null;
         it.tried.push(next.start);
-        return self.platform.borrow(it.channel, next.start + 60000).then(function (r) {
-            return self.ask('/learn', { id: it.channel + '-' + r.start, group: group, at: r.start, url: r.url }).then(r.done, r.done);
-        }, function () { /* not in the archive, or too many viewers right now */ }).then(function () { return true; });
+        // Not in the archive, or too many viewers right now.
+        return self.platform.borrow(it.channel, next.start + 60000).catch(function () { return { missing: next.start }; });
+    });
+};
+
+// Shows the computer one more programme of the same channel. Resolves with false when there is none left.
+Ads.prototype.teach = function (it, group, epg) {
+    var self = this;
+    if (it.tried.length >= NEIGHBOURS) return Promise.resolve(false);
+    return this.next(it, epg, []).then(function (r) {
+        if (!r || r.missing) return !!r;
+        return self.ask('/learn', { id: it.channel + '-' + r.start, group: group, at: r.start, url: r.url }).then(r.done, r.done).then(function () { return true; });
     });
 };
 
