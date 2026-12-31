@@ -4,7 +4,7 @@
 
 Neoficiálna appka pre televízory **Samsung (Tizen)**: živé vysielanie a archív televízie **TeatrO / flexiTV**.
 
-> Súkromný projekt. Nie je od prevádzkovateľa služby a nemá s ním nič spoločné.
+> Neoficiálny súkromný projekt. Nie je od prevádzkovateľa služby a nemá s ním nič spoločné.
 > Treba vlastné predplatné. Appka neobchádza ochranu obsahu ani prihlásenie.
 
 ![Zoznam kanálov](docs/kanaly.png)
@@ -51,7 +51,9 @@ Reklama, ktorá ešte beží naživo, sa pretočiť nedá. Appka vtedy ponúkne 
 
 ## Inštalácia
 
-**Najjednoduchšie, z mobilu alebo počítača:** obrázkový návod [docs/navod.pdf](docs/navod.pdf), ten istý ako stránka [docs/navod.html](docs/navod.html).
+**Najjednoduchšie, z mobilu alebo počítača:** [obrázkový návod](https://peterlinuxoss.github.io/moja-tv/) krok za krokom, aj [na tlač](docs/navod.pdf).
+
+Najnovšia appka: [MojaTV.wgt](https://github.com/PeterLinuxOSS/moja-tv/releases/latest/download/MojaTV.wgt)
 
 Pre skúsených, cez Tizen Studio:
 
@@ -74,7 +76,8 @@ Home Assistant hovorí priamo s televízorom v domácej sieti, nič ďalšie net
 
 ![Kód pre Home Assistant](docs/home-assistant.png)
 
-1. Priečinok [`custom_components/moja_tv`](custom_components/moja_tv) skopírovať do `config/custom_components` a Home Assistant reštartovať.
+1. Cez HACS: **⋮ → Custom repositories** → `PeterLinuxOSS/moja-tv`, typ *Integration* → stiahnuť → Home Assistant reštartovať.
+   Alebo ručne: priečinok [`custom_components/moja_tv`](custom_components/moja_tv) skopírovať do `config/custom_components` a Home Assistant reštartovať.
 2. V appke: **Nastavenia → Home Assistant → Zapnutý**. Vpravo sa ukáže adresa a kód.
 3. V Home Assistante: **Nastavenia → Zariadenia a služby → Pridať integráciu → Moja TV**, napísať adresu a kód.
 
