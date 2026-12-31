@@ -27,6 +27,6 @@ module.exports = function (seed) {
         seekTo(ms, ok, bad) { need('seekTo', 'IDLE', 'READY', 'PLAYING', 'PAUSED'); seeking = true; const n = life; v.pause(); setTimeout(() => { if (n !== life) { if (rnd(3) === 0) ok(); return; } seeking = false; last = -1; if (rnd(25) === 0) return bad({ name: 'PLAYER_ERROR_SEEK_FAILED' }); v.currentTime = ms / 1000; if (state === 'PLAYING') v.play().catch(() => {}); ok(); }, 80 + rnd(1400)); },
         stop() { if (state === 'NONE') need('stop', 'IDLE'); state = 'IDLE'; life++; seeking = gather = false; v.pause(); },
         close() { state = 'NONE'; life++; seeking = gather = false; v.removeAttribute('src'); v.load(); },
-        getCurrentStreamInfo() { need('getCurrentStreamInfo', 'READY', 'PLAYING', 'PAUSED'); return [{ type: 'VIDEO', extra_info: JSON.stringify({ Height: String(v.videoHeight) }) }]; }
+        getCurrentStreamInfo() { need('getCurrentStreamInfo', 'READY', 'PLAYING', 'PAUSED'); return [{ type: 'VIDEO', extra_info: JSON.stringify({ height: String(v.videoHeight) }) }]; }
     } };
 };

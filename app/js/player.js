@@ -128,7 +128,9 @@
         try {
             var info = webapis.avplay.getCurrentStreamInfo();
             for (var i = 0; i < info.length; i++) {
-                if (info[i].type === 'VIDEO') return Number(JSON.parse(info[i].extra_info).Height) || 0;
+                if (info[i].type !== 'VIDEO') continue;
+                var x = JSON.parse(info[i].extra_info);
+                return Number(x.Height || x.height) || 0; // by the documentation, and by a TV from 2019
             }
         } catch (e) { /* not known yet */ }
         return 0;
