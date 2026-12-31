@@ -1,12 +1,12 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<widget xmlns:tizen="http://tizen.org/ns/widgets" xmlns="http://www.w3.org/ns/widgets" id="http://moja.tv/app" version="1.4.2" viewmodes="maximized">
+<widget xmlns:tizen="http://tizen.org/ns/widgets" xmlns="http://www.w3.org/ns/widgets" id="http://moja.tv/app" version="1.5.0" viewmodes="maximized">
     <access origin="*" subdomains="true"></access>
     <tizen:application id="MojaTV0001.App" package="MojaTV0001" required_version="3.0"></tizen:application>
     <content src="index.html"></content>
     <feature name="http://tizen.org/feature/screen.size.all"></feature>
     <feature name="http://tizen.org/feature/web.service"></feature>
     <icon src="icon.png"></icon>
-    <name>Peter TV</name>
+    <name>Moja TV</name>
     <tizen:privilege name="http://tizen.org/privilege/internet"></tizen:privilege>
     <tizen:privilege name="http://tizen.org/privilege/tv.inputdevice"></tizen:privilege>
     <tizen:privilege name="http://tizen.org/privilege/application.launch"></tizen:privilege>
@@ -14,7 +14,7 @@
     <tizen:service id="MojaTV0001.Service">
         <tizen:content src="service/index.js"></tizen:content>
         <tizen:name>MojaTVService</tizen:name>
-        <tizen:description>Peter TV</tizen:description>
+        <tizen:description>Moja TV</tizen:description>
     </tizen:service>
     <tizen:setting screen-orientation="landscape" context-menu="disable" background-support="disable" encryption="disable" install-location="auto" hwkey-event="enable"></tizen:setting>
 </widget>

@@ -1,0 +1,94 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Pripojiť Moja TV",
+        "description": "Na televízore otvor Moja TV, stlač Späť, potom dvakrát ◀, otvor Nastavenia a zapni Home Assistant. Adresa a kód sa ukážu vpravo.",
+        "data": {
+          "host": "Adresa",
+          "code": "Kód"
+        },
+        "data_description": {
+          "host": "Vidíš ju na televízore, napríklad 192.168.1.20",
+          "code": "Šesť číslic, platia, kým ich vidíš na obrazovke"
+        }
+      },
+      "reauth_confirm": {
+        "title": "Pripojiť Moja TV znova",
+        "description": "Televízor už tento Home Assistant nepozná. V Moja TV otvor Nastavenia, zapni Home Assistant a napíš sem nový kód.",
+        "data": {
+          "host": "Adresa",
+          "code": "Kód"
+        },
+        "data_description": {
+          "host": "Vidíš ju na televízore",
+          "code": "Šesť číslic, platia, kým ich vidíš na obrazovke"
+        }
+      },
+      "reconfigure": {
+        "title": "Iná adresa",
+        "description": "Napíš novú adresu televízora. Moja TV na ňom musí byť otvorená.",
+        "data": {
+          "host": "Adresa"
+        },
+        "data_description": {
+          "host": "Vidíš ju na televízore, napríklad 192.168.1.20"
+        }
+      }
+    },
+    "error": {
+      "cannot_connect": "Moja TV neodpovedá. Je otvorená, na rovnakej sieti a má v nastaveniach zapnutý Home Assistant?",
+      "no_code": "Televízor teraz neukazuje kód. Prejdi v jeho nastaveniach na riadok Home Assistant.",
+      "wrong_code": "Kód nesedí. Pozri na televízor, po pár pokusoch sa mení."
+    },
+    "abort": {
+      "already_configured": "Tento televízor je už pripojený. Spojenie sa obnovilo.",
+      "another_tv": "Toto je iný televízor.",
+      "reauth_successful": "Znova pripojené.",
+      "reconfigure_successful": "Adresa je zmenená."
+    }
+  },
+  "entity": {
+    "binary_sensor": {
+      "ad": {
+        "name": "Reklama"
+      }
+    },
+    "button": {
+      "skip_ad": {
+        "name": "Pretočiť reklamu"
+      },
+      "live": {
+        "name": "Naživo"
+      },
+      "from_start": {
+        "name": "Od začiatku"
+      },
+      "next_programme": {
+        "name": "Ďalší program"
+      }
+    },
+    "sensor": {
+      "quality": {
+        "name": "Obraz"
+      }
+    }
+  },
+  "exceptions": {
+    "closed": {
+      "message": "Moja TV nie je na televízore otvorená."
+    },
+    "not_opened": {
+      "message": "Moja TV sa neotvorila. Je televízor zapnutý?"
+    },
+    "no_channel": {
+      "message": "Kanál {channel} tu nie je."
+    },
+    "only_channels": {
+      "message": "Moja TV vie pustiť iba kanál."
+    },
+    "no_programme": {
+      "message": "Tento kanál nemá program v sprievodcovi."
+    }
+  }
+}

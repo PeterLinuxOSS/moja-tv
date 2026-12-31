@@ -177,6 +177,7 @@
         clearTimeout(openingTimer);
         show('paused', s.name === 'paused');
         if (s.name === 'paused' && !shown('menu')) openButtons();
+        setTimeout(pushRemote);
         if (s.name === 'playing' && s.reason === 'on') notice();
         else if (s.name === 'playing') {
             notice();
@@ -644,12 +645,7 @@
         if (playing.days) list.push(['Od začiatku', fromStart]);
         if (past) {
             list.push([keeper.paused ? 'Pokračovať' : 'Pauza', pause, 'pause']);
-            list.push(['Ďalší program', function () {
-                // By the guide: a recording goes on a quarter of an hour into the next programme.
-                var p = current(playing, keeper.time()).now;
-                var stop = p ? p.stop : keeper.archive ? keeper.archive.stop : 0;
-                watch(playing, stop && stop < Date.now() - 35000 ? stop : null);
-            }]);
+            list.push(['Ďalší program', nextProgramme]);
         }
         if (past) list.push(['Naživo', function () { watch(playing); }]);
         // Live, the list of channels is what one wants most; in the archive it is the pause.
@@ -659,6 +655,13 @@
         list = ways.concat(list);
         list.push(['Pauza', pause, 'pause']);
         return list;
+    }
+
+    // By the guide: a recording goes on a quarter of an hour into the next programme.
+    function nextProgramme() {
+        var p = current(playing, keeper.time()).now;
+        var stop = p ? p.stop : keeper.archive ? keeper.archive.stop : 0;
+        watch(playing, stop && stop < Date.now() - 35000 ? stop : null);
     }
 
     function fromStart() {
@@ -986,6 +989,7 @@
         show('remote', !programmes && page === 'keys');
         $('list').classList.toggle('dim', column === 'groups' && !page);
         $('d-playing').textContent = playing ? 'Práve hrá ' + playing.name : '';
+        show('d-code', false);
         if (programmes) return drawPast();
         drawPages();
         var list = groups[group].list;
@@ -999,6 +1003,7 @@
             $('cats').appendChild(d);
         });
         if (page) return drawPage();
+        offerCode();
         place(list, picked, function (c) { return group + ':' + c.id; }, row, function (el, channel) {
             var c = current(channel);
             el.querySelector('span').textContent = c.now ? c.now.title : '';
@@ -1012,7 +1017,7 @@
         $('d-time').textContent = p.now ? hm(p.now.start) + ' – ' + hm(p.now.stop) : '';
         $('d-about').textContent = !channel ? 'Žltým tlačidlom si kanál pridáš medzi obľúbené.' : p.now ? p.now.about : '';
         $('d-next').textContent = p.next ? 'Potom ' + hm(p.next.start) + ': ' + p.next.title : '';
-        hints('keys', column === 'groups' ? [['▲ ▼', 'vybrať'], ['OK', 'otvoriť'], ['Späť', 'ukončiť appku']] :
+        hints('keys', column === 'groups' ? [['▲ ▼', 'vybrať'], ['OK', 'otvoriť'], ['◀', 'nastavenia'], ['Späť', 'ukončiť appku']] :
             [['OK', 'pozerať naživo']].concat(channel && channel.days ? [['▶', 'programy a archív']] : [], [['◀', 'skupiny a nastavenia'], ['Žlté', channel && favourites.indexOf(channel.id) >= 0 ? 'odobrať z obľúbených' : 'pridať k obľúbeným']]));
         needPrograms(list.slice(Math.max(0, picked - 10), picked + 25));
     }
@@ -1021,6 +1026,7 @@
     function showMenu(on) {
         show('menu', on);
         player.small(on);
+        if (!on) offerCode();
     }
 
     // ---- pages under the groups: the remote, the settings, about
@@ -1031,6 +1037,7 @@
 
     function drawPages() {
         $('pages').innerHTML = '';
+        $('pages').classList.toggle('near', column === 'groups' && !page);
         PAGES.forEach(function (p) {
             var d = document.createElement('div');
             d.textContent = p[1];
@@ -1041,14 +1048,14 @@
 
     function pageRows() {
         if (page === 'settings') {
-            return settings.list.filter(function (s) { return !log.none || s.id !== 'log'; }).concat({ id: 'out', name: 'Odhlásiť sa', about: 'Appka zabudne účet na tomto televízore. Obľúbené kanály a nastavenia ostanú.' });
+            return settings.list.filter(function (s) { return s.id === 'log' ? !log.none : s.id !== 'remote' || !remote.none; }).concat({ id: 'out', name: 'Odhlásiť sa', about: 'Appka zabudne účet na tomto televízore. Obľúbené kanály a nastavenia ostanú.' });
         }
         if (page === 'about') {
             var tall = height();
             return [
                 { id: 'version', name: 'Verzia', value: about.version || '' },
                 { id: 'author', name: 'Vytvoril', value: 'PeterLinuxOSS' },
-                { id: 'web', name: 'Projekt', value: 'github.com/PeterLinuxOSS/peter-tv' },
+                { id: 'web', name: 'Projekt', value: 'github.com/PeterLinuxOSS/moja-tv' },
                 { id: 'tv', name: 'Televízor', value: (/Tizen [\d.]+/.exec(navigator.userAgent) || ['počítač'])[0] },
                 { id: 'picture', name: 'Obraz', value: !keeper.playing || !tall ? 'nehrá' : (QUALITY[tall] || '') + ' ' + tall + 'p' },
                 { id: 'home', name: 'Počítač doma', value: log.none ? 'nenastavený' : log.quiet ? 'denník vypnutý' : log.fine ? 'pripojený' : 'neodpovedá' }
@@ -1080,14 +1087,21 @@
         });
         var x = column === 'page' && list[pageRow];
         var title = PAGES.filter(function (p) { return p[0] === page; })[0][1];
-        $('d-title').textContent = page === 'settings' && x ? x.name : page === 'about' ? 'Peter TV' : title;
+        $('d-title').textContent = page === 'settings' && x ? x.name : page === 'about' ? 'Moja TV' : title;
         $('d-time').textContent = '';
         $('d-about').textContent = page === 'settings' ? (x ? x.about : 'Obraz, pretáčanie, reklamy a účet.') :
             page === 'about' ? 'Neoficiálna appka pre TeatrO a flexiTV. Vznikla doma, aby sa televízia dala pozerať bez zasekávania. S prevádzkovateľom služby nemá nič spoločné.' :
             'Stačí si pamätať jedno: OK ukáže možnosti a urobí to, čo je zvýraznené. Späť ťa vždy vráti o krok.';
         $('d-next').textContent = '';
+        offerCode();
+        if (x && x.id === 'remote' && settings.remote) {
+            $('d-about').textContent = remote.paired() ? 'Home Assistant je spojený s týmto televízorom. Vypnutím sa spojenie zruší.' : 'V Home Assistante pridaj integráciu Moja TV a napíš do nej:';
+            show('d-code', !!remote.code);
+            $('d-address').textContent = remote.address || '';
+            $('d-number').textContent = (remote.code || '').replace(/^(...)/, '$1 ');
+        }
         hints('keys', x ? [['OK', x.id === 'out' ? 'odhlásiť' : 'zmeniť'], ['▲ ▼', 'vybrať'], ['◀', 'naspäť']] :
-            page === 'settings' ? [['OK', 'otvoriť nastavenia'], ['▲ ▼', 'vybrať']] : [['▲ ▼', 'vybrať'], ['Späť', 'ukončiť appku']]);
+            (page === 'settings' ? [['OK', 'otvoriť nastavenia']] : []).concat([['▲ ▼', 'vybrať'], ['◀', 'skupiny'], ['Späť', 'ukončiť appku']]));
     }
 
     function pageKey(k) {
@@ -1096,7 +1110,13 @@
         if (k === KEY.UP || k === KEY.DOWN) pageRow = (pageRow + (k === KEY.UP ? -1 : 1) + list.length) % list.length;
         else if (k === KEY.LEFT || k === KEY.BACK || k === KEY.ESC) column = 'groups';
         else if (k === KEY.OK && x.id === 'out') return question('Odhlásiť sa na tomto televízore?', 'odhlásiť', 'nie', signOut);
-        else if ((k === KEY.OK || k === KEY.RIGHT) && x.values) {
+        else if (k === KEY.OK && x.id === 'remote' && settings.remote && remote.paired()) {
+            return question('Odpojiť Home Assistant?', 'odpojiť', 'nie', function () {
+                settings.next('remote');
+                changed('remote');
+                draw();
+            });
+        } else if ((k === KEY.OK || k === KEY.RIGHT && (x.id !== 'remote' || !settings.remote)) && x.values) {
             settings.next(x.id);
             changed(x.id);
         } else return;
@@ -1107,6 +1127,13 @@
         log.step('set ' + id + ' ' + settings[id]);
         if (id === 'log') log.quiet = !settings.log;
         if (id === 'ads') needBreaks();
+        if (id === 'remote') {
+            if (settings.remote) remote.start();
+            else {
+                remote.stop();
+                remote.forget();
+            }
+        }
         if (id === 'quality') {
             keeper.any = settings.quality === 'auto';
             // The stream that plays was opened with the old choice.
@@ -1133,6 +1160,10 @@
             } else if (k === KEY.RIGHT || k === KEY.OK) {
                 if (page && page !== 'settings') return; // only to be read
                 column = page ? 'page' : 'channels';
+            } else if (k === KEY.LEFT) {
+                // Straight to the settings and back, without walking through all the groups.
+                page = page ? null : 'settings';
+                pageRow = 0;
             } else return;
             return draw();
         }
@@ -1208,11 +1239,14 @@
         if (act) act();
     }
 
+    function exit() {
+        keeper.stop();
+        remote.stop();
+        if (window.tizen) setTimeout(function () { tizen.application.getCurrentApplication().exit(); }, 300);
+    }
+
     function leave() {
-        question('Ukončiť Peter TV?', 'ukončiť', 'pozerať ďalej', function () {
-            keeper.stop();
-            if (window.tizen) setTimeout(function () { tizen.application.getCurrentApplication().exit(); }, 300);
-        }, function () {
+        question('Ukončiť Moja TV?', 'ukončiť', 'pozerať ďalej', exit, function () {
             // Staying means going on watching: the list goes away as well.
             if (!shown('menu')) return;
             showMenu(false);
@@ -1247,6 +1281,99 @@
         var begun = keeper.at && keeper.begun;
         keeper.play(playing, keeper.at, keeper.at && keeper.furthest);
         keeper.begun = begun || null;
+    }
+
+    // ---- remote control from Home Assistant
+
+    var remote = createRemote({
+        load: load, save: save, api: api, state: remoteState, act: remoteAct,
+        channels: function () { return channels; },
+        onChange: function (paired) {
+            if (paired) {
+                log.write('remote control paired');
+                toast('Home Assistant je spojený.');
+            }
+            if (shown('menu')) draw();
+        }
+    });
+    if (settings.remote) remote.start();
+
+    function pushRemote() { if (settings.remote) remote.push().catch(function () {}); }
+
+    // The code is on the screen, and valid, only while its row in the settings is picked.
+    function offerCode() {
+        var x = shown('menu') && page === 'settings' && column === 'page' && pageRows()[pageRow];
+        remote.pair(x && x.id === 'remote' && settings.remote && !remote.paired());
+    }
+
+    function remoteState() {
+        if (!playing || shown('signin')) return { state: 'signin' };
+        needPrograms([playing]);
+        var live = !keeper.at && !keeper.paused;
+        var at = keeper.time();
+        var p = current(playing, live ? null : at).now;
+        var name = keeper.current;
+        return {
+            state: asleep ? 'idle' : keeper.paused ? 'paused' : name === 'playing' ? 'playing' : /opening|retrying|gathering/.test(name) ? 'buffering' : 'idle',
+            channel: playing.id, live: live, at: Math.round(at), archive: !!playing.days,
+            title: p ? p.title : '', start: p ? p.start : 0, stop: p ? p.stop : 0,
+            height: keeper.playing ? height() : 0,
+            // Breaks are looked for only in recordings; null: not known.
+            ad: live || !settings.ads || !AD_STATIONS.test(playing.name) ? null : !!breaksBetween(at, at + 1)[0]
+        };
+    }
+
+    // The same as the buttons, with the same limits. Returns why it cannot be done.
+    function remoteAct(name, value) {
+        if (!playing || shown('signin')) return 'Appka čaká na prihlásenie.';
+        log.step('remote ' + name);
+        lastKey = Date.now();
+        if (shown('leave')) questionKey(KEY.BACK);
+        if (name === 'exit') {
+            setTimeout(exit, 300); // the answer first
+            return;
+        }
+        var past = keeper.at || keeper.paused;
+        if (asleep) {
+            if (name === 'play') return goOnWatching();
+            if (name === 'pause') return;
+            if (name === 'skip' || name === 'seek' || name === 'next') return 'Nič nehrá.';
+            asleep = false;
+        }
+        if (name === 'channel') {
+            if (!byId[value]) return 'Taký kanál tu nie je.';
+            watch(byId[value]);
+        } else if (name === 'up' || name === 'down') step(name === 'up' ? 1 : -1);
+        else if (name === 'play') {
+            keeper.resume();
+            keeper.retryNow();
+        } else if (name === 'pause') {
+            if (!keeper.playing && !keeper.paused) return 'Obraz ešte nebeží.';
+            keeper.pause();
+        } else if (name === 'live') {
+            if (past || keeper.current !== 'playing') watch(playing);
+        } else if (name === 'start') {
+            if (!playing.days) return 'Tento kanál nemá archív.';
+            if (!keeper.archive && !current(playing, keeper.at).now) return 'K tomuto kanálu nie je program.';
+            fromStart();
+        } else if (name === 'next') {
+            if (!past) return 'Ide sa naživo, ďalší program ešte nezačal.';
+            nextProgramme();
+        } else if (name === 'skip') {
+            if (shown('menu')) showMenu(false);
+            fillSkip();
+            if (!skipTo && !skipLive) return 'Teraz nejde reklama, ktorá sa dá pretočiť.';
+            buttons = null;
+            skipBreak();
+        } else if (name === 'seek') {
+            if (!playing.days && !keeper.at) return 'Tento kanál nemá archív.';
+            if (keeper.at && !keeper.archive && !keeper.paused) return 'Obraz sa ešte načítava.';
+            var to = keeper.reach(value);
+            if (to.limit === 'forward' && to.at < Date.now() - 90000) return 'Táto stanica púšťa dopredu iba po miesto, ktoré si už videl.';
+            cancelSeek();
+            keeper.seek(to.limit === 'forward' ? Date.now() : value);
+            if (!shown('menu')) showBar();
+        }
     }
 
     document.addEventListener('keydown', function (ev) {
@@ -1296,6 +1423,8 @@
     // Leaving the app or turning the TV off ends the stream; coming back opens a new one.
     document.addEventListener('visibilitychange', function () {
         log.write(document.hidden ? 'app put away' : 'app is back');
+        if (document.hidden) remote.stop();
+        else if (settings.remote) remote.start();
         if (document.hidden) keeper.stop();
         else if (playing && !shown('signin')) goOnWatching();
     });
@@ -1304,6 +1433,7 @@
     setInterval(function () {
         if (shown('bar')) fillBar();
         fillSkip();
+        pushRemote();
     }, 1000);
     setInterval(function () {
         if (shown('menu')) draw();

@@ -1,0 +1,94 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Connect Moja TV",
+        "description": "On the television open Moja TV, press Back, then ◀ twice, open Settings and turn on Home Assistant. The address and the code appear on the right.",
+        "data": {
+          "host": "Address",
+          "code": "Code"
+        },
+        "data_description": {
+          "host": "Shown on the television, for example 192.168.1.20",
+          "code": "Six digits, valid while they are on the screen"
+        }
+      },
+      "reauth_confirm": {
+        "title": "Connect Moja TV again",
+        "description": "The television no longer knows this Home Assistant. Open Settings in Moja TV, turn on Home Assistant and write the new code here.",
+        "data": {
+          "host": "Address",
+          "code": "Code"
+        },
+        "data_description": {
+          "host": "Shown on the television",
+          "code": "Six digits, valid while they are on the screen"
+        }
+      },
+      "reconfigure": {
+        "title": "Another address",
+        "description": "Write the new address of the television. Moja TV has to be open on it.",
+        "data": {
+          "host": "Address"
+        },
+        "data_description": {
+          "host": "Shown on the television, for example 192.168.1.20"
+        }
+      }
+    },
+    "error": {
+      "cannot_connect": "Moja TV does not answer. Is it open, on the same network, and is Home Assistant turned on in its settings?",
+      "no_code": "The television does not show a code now. Go to the Home Assistant row in its settings.",
+      "wrong_code": "The code is wrong. Look at the television, after a few tries it changes."
+    },
+    "abort": {
+      "already_configured": "This television is already connected. The connection was renewed.",
+      "another_tv": "This is another television.",
+      "reauth_successful": "Connected again.",
+      "reconfigure_successful": "The address was changed."
+    }
+  },
+  "entity": {
+    "binary_sensor": {
+      "ad": {
+        "name": "Commercial break"
+      }
+    },
+    "button": {
+      "skip_ad": {
+        "name": "Skip the break"
+      },
+      "live": {
+        "name": "Live"
+      },
+      "from_start": {
+        "name": "From the start"
+      },
+      "next_programme": {
+        "name": "Next programme"
+      }
+    },
+    "sensor": {
+      "quality": {
+        "name": "Picture"
+      }
+    }
+  },
+  "exceptions": {
+    "closed": {
+      "message": "Moja TV is not open on the television."
+    },
+    "not_opened": {
+      "message": "Moja TV did not open. Is the television on?"
+    },
+    "no_channel": {
+      "message": "There is no channel {channel}."
+    },
+    "only_channels": {
+      "message": "Moja TV can only play a channel."
+    },
+    "no_programme": {
+      "message": "This channel has no programme in the guide."
+    }
+  }
+}

@@ -1,0 +1,12 @@
+{
+  "entity": {
+    "binary_sensor": { "ad": { "default": "mdi:television-play", "state": { "on": "mdi:bullhorn" } } },
+    "button": {
+      "skip_ad": { "default": "mdi:fast-forward" },
+      "live": { "default": "mdi:access-point" },
+      "from_start": { "default": "mdi:skip-previous" },
+      "next_programme": { "default": "mdi:skip-next" }
+    },
+    "sensor": { "quality": { "default": "mdi:high-definition-box" } }
+  }
+}

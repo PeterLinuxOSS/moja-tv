@@ -112,3 +112,4 @@ Phone.prototype.read = function (text) {
 };
 
 module.exports.Phone = Phone;
+module.exports.address = address;

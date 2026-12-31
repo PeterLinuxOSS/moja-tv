@@ -6,3 +6,5 @@ __pycache__/
 # of one household only
 app/service/home.json
 build_home.py
+home
+.pytest_cache

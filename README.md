@@ -1,6 +1,6 @@
 <img src="docs/logo.svg" width="96" alt="">
 
-# Peter TV
+# Moja TV
 
 Neoficiálna appka pre televízory **Samsung (Tizen)**: živé vysielanie a archív televízie **TeatrO / flexiTV**.
 
@@ -23,6 +23,7 @@ Neoficiálna appka pre televízory **Samsung (Tizen)**: živé vysielanie a arch
 | Archív | časová os, pretáčanie, pokračovanie tam, kde divák skončil |
 | Menu | obraz beží ďalej v okne; nastavenia, prehľad tlačidiel, informácie o appke |
 | Výpadky | stream sa obnoví sám, bez zásahu diváka |
+| Home Assistant | televízor ako prehrávač: kanál, pauza, archív, reklamy (voliteľné) |
 | Reklamy v archíve | pásma na časovej osi a tlačidlo na pretočenie (voliteľné, treba počítač doma) |
 
 Pri staniciach, ktoré nedovoľujú pretáčať dopredu, platí ich obmedzenie aj tu.
@@ -43,6 +44,7 @@ Dá sa prihlásiť aj ovládačom.
 | ▲ ▼ | lišta s časom a možnosťami |
 | CH + / − | iný kanál |
 | Zelené | naživo |
+| ◀ dvakrát v zozname kanálov | nastavenia |
 | Späť | skryje lištu → zoznam kanálov → ukončenie |
 
 Reklama, ktorá ešte beží naživo, sa pretočiť nedá. Appka vtedy ponúkne prechod naživo.
@@ -50,17 +52,39 @@ Reklama, ktorá ešte beží naživo, sa pretočiť nedá. Appka vtedy ponúkne 
 ## Inštalácia
 
 1. Na TV zapnúť **Developer Mode** a zadať IP adresu počítača.
-2. Stiahnuť `PeterTV-<verzia>.wgt` z [Releases](../../releases).
+2. Stiahnuť `MojaTV-<verzia>.wgt` z [Releases](../../releases).
 3. Balík **podpísať vlastným certifikátom Samsung** pre danú TV (podľa jej DUID).
    Balík v Releases podpísaný nie je.
 4. Nainštalovať:
 
 ```
-tizen package -t wgt -s <profil> -- PeterTV-1.4.2.wgt
-tizen install -n PeterTV-1.4.2.wgt -t <televízor>
+tizen package -t wgt -s <profil> -- MojaTV-1.5.0.wgt
+tizen install -n MojaTV-1.5.0.wgt -t <televízor>
 ```
 
 Skúšané na jedinom televízore: Samsung Q90R (2019), Tizen 5.0.
+
+## Home Assistant (voliteľné)
+
+Home Assistant hovorí priamo s televízorom v domácej sieti, nič ďalšie netreba.
+
+![Kód pre Home Assistant](docs/home-assistant.png)
+
+1. Priečinok [`custom_components/moja_tv`](custom_components/moja_tv) skopírovať do `config/custom_components` a Home Assistant reštartovať.
+2. V appke: **Nastavenia → Home Assistant → Zapnutý**. Vpravo sa ukáže adresa a kód.
+3. V Home Assistante: **Nastavenia → Zariadenia a služby → Pridať integráciu → Moja TV**, napísať adresu a kód.
+
+| Entita | Čo vie |
+|---|---|
+| Prehrávač | kanál podľa mena, čísla alebo loga, pauza, posun, zapnúť a vypnúť appku |
+| Tlačidlá | pretočiť reklamu, naživo, od začiatku, ďalší program |
+| Reklama | zapnuté, kým v archíve ide reklama; naživo sa to nevie |
+| Obraz | výška obrazu |
+
+Vypnutá appka sa pri zapnutí alebo pri výbere kanála sama otvorí. Platia tie isté obmedzenia pretáčania ako pri ovládači.
+
+Spojenie je na začiatku **vypnuté**. Kód platí, iba kým je na obrazovke, a po piatich zlých pokusoch sa zmení.
+Každý príkaz je podpísaný kľúčom, ktorý po sieti nikdy nejde. To, čo sa práve pozerá, šifrované nie je.
 
 ## Zostavenie
 
@@ -93,7 +117,8 @@ Bez nastaveného počítača doma sa nič neposiela ani neukladá.
 ## Súkromie
 
 - Heslo ostáva v úložisku appky na TV, ak divák nechá zapnuté zapamätanie. Nie je šifrované.
-- Appka hovorí iba so servermi televízie a s počítačom doma, ak je nastavený.
+- Appka hovorí iba so servermi televízie, s počítačom doma, ak je nastavený, a s Home Assistantom, ak ho divák zapne a spojí.
+- Home Assistant sa dozvie kanál, program a stav prehrávania. E-mail ani heslo nie.
 
 ## Vývoj
 
@@ -102,6 +127,7 @@ Bez nastaveného počítača doma sa nič neposiela ani neukladá.
 | `app/js` | obrazovka, prehrávanie, obnova streamu |
 | `app/service` | služba na TV: prihlásenie, kanály, archív |
 | `ads` | hľadanie reklám |
+| `custom_components` | integrácia pre Home Assistant |
 | `test` | testy s vlastným testovacím serverom, bez účtu |
 
 `node dev.cjs` spustí appku v počítači na <http://localhost:8390>.
@@ -112,6 +138,8 @@ Testy (treba `ffmpeg`, Playwright a Edge alebo Chrome):
 node test/keeper.cjs
 node test/log.cjs
 node test/phone.cjs
+node test/remote.cjs
+NODE=node pytest test/test_integration.py   # treba pytest-homeassistant-custom-component
 PW=<cesta k playwright> BROWSER_EXE=<cesta k prehliadaču> node test/run.cjs
 TV=1 PW=… BROWSER_EXE=… node test/fuzz.cjs 1,2,3
 ```

@@ -1,6 +1,6 @@
 'use strict';
 // Background part of the app: talks to the TV platform for the screen part.
-// It listens only inside the TV; phone.js opens a page for the home network while somebody signs in.
+// It listens only inside the TV. For the home network there is phone.js while somebody signs in, and remote.js when turned on.
 var http = require('http');
 var fs = require('fs');
 var path = require('path');
@@ -9,9 +9,10 @@ var Lists = require('./lists').Lists;
 var Web = require('./web').Web;
 var Ads = require('./ads').Ads;
 var Phone = require('./phone').Phone;
+var Remote = require('./remote').Remote;
 
 var PORT = 8391;
-var VERSION = '1.4.2';
+var VERSION = '1.5.0';
 var server = null;
 
 // home.json, made by whoever builds the app: { "ads": { "host": "192.168.1.10", "port": 8112 } }
@@ -31,6 +32,7 @@ function start(options) {
         streams: ['cdn.flexitv.sk'],
         ads: home().ads,
         phone: process.platform === 'linux' && { port: 8392 }, // on the TV; a computer only tries the app
+        remote: process.platform === 'linux' && { port: 8393 },
         // The certificate list of Node.js 4 is too old for these servers.
         ca: fs.readFileSync(path.join(__dirname, 'ca.pem'), 'utf8').split(/(?=-----BEGIN)/)
     };
@@ -38,6 +40,7 @@ function start(options) {
     var lists = new Lists(new Web({ allowed: options.streams, insecure: options.insecure, ca: options.ca }));
     var ads = new Ads(options.ads, platform);
     var phone = new Phone(options.phone);
+    var remote = new Remote(options.remote && { port: options.remote.port, host: options.remote.host, version: VERSION });
     // plain: the server's own list, for a player that cannot open ours.
     function prepare(s, b, close) {
         if (b.plain) return s;
@@ -77,6 +80,14 @@ function start(options) {
             phone.stop();
             return {};
         },
+        remote: function (b) {
+            if (!b.stop) return remote.ask(b);
+            remote.stop();
+            return {};
+        },
+        remoteShow: function (b) { remote.show(b.state, b.channels); return {}; },
+        remotePair: function (b) { return remote.pair(!!b.on); },
+        remoteDone: function (b) { remote.done(Number(b.id), b.error); return {}; },
         logout: function () { return platform.logout().then(function () { return {}; }); },
         channels: function () { return platform.channels(); },
         programs: function (b) { return platform.programs((b.ids || []).slice(0, 80)); },
@@ -124,7 +135,7 @@ function start(options) {
         req.setEncoding('utf8');
         req.on('data', function (d) {
             text += d;
-            if (text.length > 1e5) req.connection.destroy();
+            if (text.length > 3e5) req.connection.destroy();
         });
         req.on('end', function () {
             var body;

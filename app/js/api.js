@@ -11,7 +11,7 @@
             function fail(code, message) {
                 var e = new Error(message || code);
                 e.code = code;
-                if (onApiFail && name !== 'note' && name !== 'ping') onApiFail(name, e, Date.now() - asked);
+                if (onApiFail && name !== 'note' && name !== 'ping' && name.indexOf('remote')) onApiFail(name, e, Date.now() - asked);
                 reject(e);
             }
             x.open('POST', base + '/api/' + name);
