@@ -51,6 +51,7 @@ const test = async (name, f) => { try { console.log('OK  ', name, await f() || '
         await test('no more than the hours allowed a day', async () => { const d = make({ state: path.join(dir, 's5.json'), hours: 0.4, dir: fs.mkdtempSync(path.join(dir, 'p')) }); assert.equal((await d.round()).read, 3); });
         await test('platform down: the round fails, nothing stays open', async () => { m.api = 'down'; await assert.rejects(make({ state: path.join(dir, 's6.json') }).round()); m.api = 'ok'; assert.equal(m.sessions.size, 0); });
         await test('a broken state file does not stop it', () => { fs.writeFileSync(path.join(dir, 's7.json'), '{"progr'); assert.deepEqual(make({ state: path.join(dir, 's7.json') }).data.programmes, {}); });
+        await test('times are kept as long as the archive', () => { const d = make({ state: path.join(dir, 's8.json'), dir: fs.mkdtempSync(path.join(dir, 'p')) }), D = 24 * HOUR, p = n => ({ channel: 1000, start: Date.now() - n * D, stop: Date.now() - n * D + HOUR, ads: [], good: true, steps: 2 }); d.data.programmes = { a: p(13.9), b: p(15.1) }; d.save(); assert.deepEqual(Object.keys(d.data.programmes), ['a']); });
         await test('old days are put away', () => { fs.writeFileSync(path.join(pub, '2020-01-01.js'), '{}'); c.publish(); assert.ok(!fs.existsSync(path.join(pub, '2020-01-01.js'))); });
         // the reading in the app
         let hits = 0, mode = 'ok', names = [];

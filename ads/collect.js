@@ -17,9 +17,9 @@ const group = name => ['joj', 'prima', 'nova'].find(g => plain(name).startsWith(
 class Collector {
     // o: { platform, ask(path, body), dir, state (a file), stations: [names], depth, hours, wait, pause, log }
     constructor(o) {
-        Object.assign(this, { depth: 48 * HOUR, keep: 8 * 24 * HOUR, hours: 300, wait: 20 * MINUTE, pause: 5000, log: console.log }, o);
+        Object.assign(this, { depth: 48 * HOUR, hours: 300, wait: 20 * MINUTE, pause: 5000, log: console.log }, o);
         this.stopped = false;
-        this.data = { serial: '', programmes: {}, heard: {}, work: [] };
+        this.data = { serial: '', programmes: {}, heard: {}, work: [], days: 14 };
         try {
             Object.assign(this.data, JSON.parse(fs.readFileSync(this.state, 'utf8')));
         } catch (e) {
@@ -34,7 +34,7 @@ class Collector {
     }
 
     save() {
-        const old = Date.now() - this.keep;
+        const old = Date.now() - (this.data.days + 1) * 24 * HOUR; // as long as the programme can be watched
         for (const [k, p] of Object.entries(this.data.programmes)) if (p.start < old) delete this.data.programmes[k];
         this.data.work = this.data.work.filter(w => w[0] > Date.now() - 24 * HOUR);
         this.write(this.state, this.data);
@@ -60,9 +60,11 @@ class Collector {
     // Programmes that have ended and are not known yet, the newest first.
     async todo() {
         const all = (await this.platform.channels()).channels, out = [], now = Date.now(), missing = [];
+        let longest = 0;
         for (const name of this.stations) {
             const c = all.find(x => plain(x.name) === plain(name));
             if (!c || !c.days) { missing.push(name); continue; }
+            longest = Math.max(longest, Math.min(c.days, 60));
             for (const p of await this.platform.day(c.epg, now - this.depth, now)) {
                 const key = c.id + '-' + p.start, was = this.data.programmes[key], long = p.stop - p.start;
                 if (p.blocked || p.stop > now - this.wait || p.start < now - this.depth || long < 3 * MINUTE || long > 5 * HOUR) continue;
@@ -70,6 +72,7 @@ class Collector {
                 out.push({ key, channel: c.id, group: group(c.name), start: p.start, stop: p.stop, tries: was ? was.tries : 0 });
             }
         }
+        if (longest && longest !== this.data.days) this.log('the archive has ' + (this.data.days = longest) + ' days');
         if (missing.length && String(missing) !== this.missing) this.log('stations without an archive here: ' + (this.missing = String(missing)));
         return out.sort((a, b) => b.start - a.start);
     }
