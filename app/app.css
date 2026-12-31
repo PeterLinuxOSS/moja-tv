@@ -41,14 +41,19 @@ body { font-family: "SamsungOneUI", "Samsung One", "Segoe UI", sans-serif; color
 .seeking #bar-time { font-size: 40px; font-weight: bold; color: #10151f; background: #ffb020; border-radius: 10px; }
 #bar-buttons { display: flex; margin-top: 34px; }
 #bar-buttons.hidden { display: none; }
-#bar-buttons div { margin-right: 20px; padding: 14px 34px; font-size: 30px; background: #1f2a3b; border-radius: 12px; }
+#bar-buttons div { min-width: 196px; height: 134px; margin-right: 14px; padding: 12px 20px 0; font-size: 25px; text-align: center; white-space: nowrap; background: #1f2a3b; border-radius: 16px; }
+#bar-buttons .apart { margin-left: 34px; }
+#bar-buttons svg { display: block; width: 66px; height: 66px; margin: 0 auto 4px; }
+#bar-buttons .red svg { color: #ff6b5e; }
+#bar-buttons .way svg { color: #a9b4c4; }
 #bar-buttons .on { color: #10151f; background: #ffb020; font-weight: bold; }
+#bar-buttons .on svg { color: #10151f; }
 .bar-foot { display: flex; justify-content: space-between; align-items: center; height: 44px; margin-top: 28px; font-size: 26px; color: #a9b4c4; }
 .bar-foot .keys { flex: none; }
 .bar-foot .keys span { margin-bottom: 0; }
 #bar-next { min-width: 0; margin-left: 40px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 #skip { position: absolute; right: 90px; bottom: 70px; padding: 20px 34px; font-size: 32px; font-weight: bold; color: #10151f; background: #ffb020; border-radius: 14px; }
-#bar:not(.hidden) ~ #skip { bottom: 440px; }
+#bar:not(.hidden) ~ #skip { bottom: 510px; }
 #skip b { margin-right: 20px; padding: 4px 14px; color: #ffb020; background: #10151f; border-radius: 8px; }
 #skip.locked { color: #f2f4f7; background: rgba(16, 21, 31, .92); font-weight: normal; }
 #skip.locked b { display: none; }

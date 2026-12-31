@@ -692,6 +692,19 @@
         fillBar();
     }
 
+    // Drawn in a square of 24, so that a button is known before its name is read.
+    var ICONS = {
+        'Od začiatku': '<path d="M4 5h3v14H4zM20 5v14L9 12z"/>',
+        'Pauza': '<path d="M6 5h4v14H6zM14 5h4v14h-4z"/>',
+        'Pokračovať': '<path d="M7 4v16l13-8z"/>',
+        'Ďalší program': '<path d="M17 5h3v14h-3zM4 5v14l11-7z"/>',
+        'Pretočiť reklamu': '<path d="M2 5v14l10-7zM12 5v14l10-7z"/>',
+        'Naživo': '<circle cx="12" cy="12" r="4"/><path d="M6.3 6.3a8 8 0 0 0 0 11.4M17.7 6.3a8 8 0 0 1 0 11.4" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/>',
+        'Programy': '<path d="M4 5h16v3H4z"/><path d="M4 10h16v10H4z" opacity=".35"/><path d="M7 2h2.6v4H7zM14.4 2H17v4h-2.6zM6.5 12.5h5v4.5h-5z"/>',
+        'Kanály': '<path d="M3 4h5v4.5H3zM10 4h11v4.5H10zM3 10h5v4.5H3zM10 10h11v4.5H10zM3 16h5v4.5H3zM10 16h11v4.5H10z"/>'
+    };
+    var COLOURS = { 'Naživo': 'red', 'Pretočiť reklamu': 'red', 'Programy': 'way', 'Kanály': 'way' };
+
     function fillButtons() {
         var box = $('bar-buttons');
         box.classList.toggle('hidden', !buttons);
@@ -701,8 +714,16 @@
         while (box.children.length > list.length) box.removeChild(box.lastChild);
         while (box.children.length < list.length) box.appendChild(document.createElement('div'));
         for (var i = 0; i < list.length; i++) {
-            box.children[i].textContent = list[i][0];
-            box.children[i].className = i === at ? 'on' : '';
+            var el = box.children[i];
+            var name = list[i][0];
+            if (el.textContent !== name) {
+                el.innerHTML = '<svg viewBox="0 0 24 24" fill="currentColor">' + ICONS[name] + '</svg><span></span>';
+                el.lastChild.textContent = name;
+            }
+            // A wider space between what the picture does and what leads elsewhere.
+            var way = COLOURS[name] === 'way';
+            var apart = i > 0 && way !== (COLOURS[list[i - 1][0]] === 'way');
+            el.className = (i === at ? 'on ' : '') + (COLOURS[name] || '') + (apart ? ' apart' : '');
         }
     }
 

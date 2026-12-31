@@ -56,8 +56,8 @@ Reklama, ktorá ešte beží naživo, sa pretočiť nedá. Appka vtedy ponúkne 
 4. Nainštalovať:
 
 ```
-tizen package -t wgt -s <profil> -- PeterTV-1.4.0.wgt
-tizen install -n PeterTV-1.4.0.wgt -t <televízor>
+tizen package -t wgt -s <profil> -- PeterTV-1.4.1.wgt
+tizen install -n PeterTV-1.4.1.wgt -t <televízor>
 ```
 
 Skúšané na jedinom televízore: Samsung Q90R (2019), Tizen 5.0.
