@@ -74,7 +74,7 @@ function mock(port, second) {
     m.close = () => server.close();
     return m;
 }
-// The sound of four programmes: each has its own music, and breaks with the same commercials in another order,
+// The sound of four programmes: each has the same opening titles and its own music, and breaks with the same commercials in another order (really: never more than a minute in the same one),
 // with something new in the middle, as in real ones.
 const BREAK = [[150, 270], [390, 510]];
 function sounds() {
@@ -82,9 +82,10 @@ function sounds() {
     // Noise with a hill somewhere else every quarter of a second: as full of detail as speech or music.
     const music = (seed, seconds) => { const r = rnd(seed), o = new Int16Array(seconds * R); let c = 0, y1 = 0, y2 = 0; for (let i = 0; i < o.length; i++) { if (i % 4000 === 0) c = 1.9 * Math.cos(2 * Math.PI * (300 + 2700 * r()) / R); const y = 1500 * (r() - .5) + c * y1 - .9025 * y2; y2 = y1; y1 = y; o[i] = y; } return o; };
     const ads = Array.from({ length: 16 }, (_, i) => music(1000 + i, 15));
+    const titles = music(999, 90);
     return Promise.all([0, 1, 2, 3].map(n => new Promise(done => {
-        const pcm = music(77 + n, 600);
-        BREAK.forEach(([a], k) => { for (let i = 0; i < 8; i++) pcm.set(ads[k * 8 + (i * 3 + n) % 8], (a + n * 7 + i * 15) * R); pcm.set(music(500 + n * 2 + k, 8), (a + n * 7 + 56) * R); });
+        const pcm = music(77 + n, 600); pcm.set(titles, 25 * R);
+        BREAK.forEach(([a], k) => { for (let i = 0; i < 8; i++) pcm.set(ads[k * 8 + (i * [1, 3, 5, 7][n] + n) % 8], (a + n * 7 + i * 15) * R); pcm.set(music(500 + n * 2 + k, 8), (a + n * 7 + 56) * R); });
         const f = spawn(process.env.FFMPEG || 'C:/ffmpeg/bin/ffmpeg.exe', ['-loglevel', 'error', '-y', '-f', 's16le', '-ar', String(R), '-ac', '1', '-i', 'pipe:0', '-ac', '2', '-ar', '48000', '-c:a', 'aac', '-b:a', '128k', '-f', 'hls', '-hls_time', '6', '-hls_playlist_type', 'vod', path.join(HLS, `sound${n}.m3u8`)]);
         f.on('close', done); f.stdin.end(Buffer.from(pcm.buffer));
     })));

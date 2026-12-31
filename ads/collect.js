@@ -8,6 +8,7 @@ const fs = require('fs'), path = require('path'), { spawn } = require('child_pro
 const { Platform } = require('../app/service/platform');
 const { Ads } = require('../app/service/ads');
 
+const FINDER = 2; // raised when ads.py finds more: what is known is then compared once more
 const MINUTE = 60e3, HOUR = 60 * MINUTE;
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const plain = s => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/\bhd\b/g, '').replace(/[^a-z0-9]+/g, ' ').trim();
@@ -15,15 +16,21 @@ const plain = s => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCas
 const group = name => ['joj', 'prima', 'nova'].find(g => plain(name).startsWith(g)) || 'markiza';
 
 class Collector {
-    // o: { platform, ask(path, body), dir, state (a file), stations: [names], depth, hours, wait, pause, log }
+    // o: { platform, ask(path, body), dir, state (a file), stations: [names], depth, fresh, hours, wait, pause, slow, log }
+    // fresh: how old programmes come first; the rest of the archive, up to depth, is read when there is nothing newer
     constructor(o) {
-        Object.assign(this, { depth: 48 * HOUR, hours: 300, wait: 20 * MINUTE, pause: 5000, log: console.log }, o);
+        Object.assign(this, { depth: 48 * HOUR, fresh: 48 * HOUR, hours: 300, wait: 20 * MINUTE, pause: 5000, slow: MINUTE, log: console.log }, o);
         this.stopped = false;
+        this.published = {};
         this.data = { serial: '', programmes: {}, heard: {}, work: [], days: 14 };
         try {
             Object.assign(this.data, JSON.parse(fs.readFileSync(this.state, 'utf8')));
         } catch (e) {
             if (e.code !== 'ENOENT') this.log('the state cannot be read, starting anew');
+        }
+        if (this.data.finder !== FINDER) {
+            for (const p of Object.values(this.data.programmes)) if (p.ads) Object.assign(p, { steps: 0, heard: -99 });
+            this.data.finder = FINDER;
         }
     }
 
@@ -50,7 +57,7 @@ class Collector {
         for (const [name, channels] of Object.entries(days)) {
             for (const l of Object.values(channels)) l.sort((a, b) => a[0] - b[0]);
             const text = JSON.stringify(channels);
-            if ((this.published ||= {})[name] === text) continue;
+            if (this.published[name] === text) continue;
             this.write(path.join(this.dir, name + '.js'), { v: 1, updated: Date.now(), channels });
             this.published[name] = text;
         }
@@ -65,9 +72,10 @@ class Collector {
             const c = all.find(x => plain(x.name) === plain(name));
             if (!c || !c.days) { missing.push(name); continue; }
             longest = Math.max(longest, Math.min(c.days, 60));
-            for (const p of await this.platform.day(c.epg, now - this.depth, now)) {
+            const depth = Math.min(this.depth, c.days * 24 * HOUR - 12 * HOUR); // the oldest ones could go away while they are read
+            for (const p of await this.programmes(c.epg, now, depth)) {
                 const key = c.id + '-' + p.start, was = this.data.programmes[key], long = p.stop - p.start;
-                if (p.blocked || p.stop > now - this.wait || p.start < now - this.depth || long < 3 * MINUTE || long > 5 * HOUR) continue;
+                if (p.blocked || p.stop > now - this.wait || p.start < now - depth || long < 3 * MINUTE || long > 5 * HOUR) continue;
                 if (was && !(was.again && was.again < now)) continue;
                 out.push({ key, channel: c.id, group: group(c.name), start: p.start, stop: p.stop, tries: was ? was.tries : 0 });
             }
@@ -75,6 +83,26 @@ class Collector {
         if (longest && longest !== this.data.days) this.log('the archive has ' + (this.data.days = longest) + ' days');
         if (missing.length && String(missing) !== this.missing) this.log('stations without an archive here: ' + (this.missing = String(missing)));
         return out.sort((a, b) => b.start - a.start);
+    }
+
+    // The older part of the archive does not change: it is asked for in parts, and only now and then.
+    async programmes(epg, now, depth) {
+        const from = now - Math.min(depth, this.fresh), all = await this.platform.day(epg, from, now);
+        if (depth <= this.fresh) return all;
+        const kept = (this.older ||= {})[epg];
+        if (!kept || now - kept.at > 12 * HOUR) {
+            const list = [];
+            for (let to = from; to > now - depth; to -= 48 * HOUR) list.push(...await this.platform.day(epg, Math.max(now - depth, to - 48 * HOUR), to));
+            this.older[epg] = { at: now, list };
+        }
+        const seen = new Set(all.map(p => p.start));
+        return all.concat(this.older[epg].list.filter(p => !seen.has(p.start) && seen.add(p.start)));
+    }
+
+    // Old programmes can wait: by day there is more room for the TVs.
+    rest(p) {
+        const hour = new Date().getHours();
+        return Date.now() - p.start > this.fresh && hour >= 7 && hour < 23 ? this.slow : this.pause;
     }
 
     later(p, ms) {
@@ -144,7 +172,7 @@ class Collector {
             if (n % 4 === 0) await this.refine();
             this.save();
             this.publish();
-            await sleep(this.pause); // room for the TVs of the household
+            for (let ms = this.rest(p); ms > 0 && !this.stopped; ms -= 1000) await sleep(Math.min(ms, 1000)); // room for the TVs of the household
         }
         await this.refine();
         this.save();
@@ -161,7 +189,7 @@ async function main() {
         ca: fs.readFileSync(path.join(__dirname, '../app/service/ca.pem'), 'utf8').split(/(?=-----BEGIN)/)
     });
     fs.mkdirSync(path.join(state, 'prints'), { recursive: true });
-    const finder = spawn('python3', [path.join(__dirname, 'ads.py')], { stdio: ['ignore', 'ignore', 'inherit'], env: { PATH: env.PATH, ADS_BIND: '127.0.0.1', ADS_PORT: String(port), ADS_KEEP: '400', STATE_DIRECTORY: path.join(state, 'prints') } });
+    const finder = spawn('python3', [path.join(__dirname, 'ads.py')], { stdio: ['ignore', 'ignore', 'inherit'], env: { PATH: env.PATH, ADS_BIND: '127.0.0.1', ADS_PORT: String(port), ADS_KEEP: '800', STATE_DIRECTORY: path.join(state, 'prints') } });
     const ads = new Ads({ host: '127.0.0.1', port }, platform);
     const c = new Collector({
         platform, ask: (p, b) => ads.ask(p, b), dir, state: path.join(state, 'state.json'), hours: Number(env.COLLECT_HOURS || 300), depth: Number(env.COLLECT_DEPTH || 48) * HOUR,

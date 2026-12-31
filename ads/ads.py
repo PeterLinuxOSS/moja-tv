@@ -116,6 +116,8 @@ class Recording:
 
 LONGEST = 720  # no commercial break takes longer
 RERUN = 240  # seconds; commercials are not repeated in the same order for so long
+GAP = 15
+TITLES = 70  # seconds without a gap: the opening or the closing titles of a series
 SOUND = 2500000  # bytes; a hundred of them must fit into the memory
 PIECE = 188 * 425  # enough for the first picture of a piece
 W, H, X = 120, 64, 520  # the corner of a 640 x 360 picture
@@ -282,31 +284,44 @@ def alike(q, r, ranked, order, later, block):
 
 
 def heard(rows, r, later=0, block=96):
-    """For every print of a recording: whether the same three seconds are somewhere in r at another time.
+    """For every print of a recording: 1 when the same three seconds are somewhere in r at another time, plus 2 in titles.
+    Results of more comparisons are put together with |.
     rows: the prints, and those half a step later. The same commercial seldom starts at the same fraction of a step.
     later: by how many seconds r starts after q; recordings overlap and the same moment says nothing."""
     order = np.argsort(r, kind='stable')
     places = [p for q in rows for p in alike(q, r, r[order], order, later, block)]
-    hits, again = np.zeros(len(rows[0]), bool), np.zeros(len(rows[0]), bool)
+    hits, titles, again = np.zeros(len(rows[0]), np.uint8), np.zeros(len(rows[0]), np.uint8), np.zeros(len(rows[0]), bool)
     # A long piece in the same order is the programme shown again, not commercials: nothing there counts.
     long, rest = {}, []
     for a, z, y in places:
         long[y // 32] = long.get(y // 32, 0) + block // 2
-    for a, z, y in places:
-        if sum(long.get(y // 32 + k, 0) for k in (-1, 0, 1)) < RERUN * FPS:
-            rest.append((a, z))
-        else:
+    runs = {}  # the same for shorter pieces, but only those without a gap
+    for a, z, y in sorted(places):
+        if sum(long.get(y // 32 + k, 0) for k in (-1, 0, 1)) >= RERUN * FPS:
             again[a:z] = True
+            continue
+        rest.append((a, z))
+        for k in (0, 1):  # an offset at the edge of two boxes belongs to both
+            run = runs.setdefault((y // 32 + k), [])
+            if run and a - run[-1][1] <= GAP * FPS:
+                run[-1][1] = max(run[-1][1], z)
+            else:
+                run.append([a, z])
+    for run in runs.values():
+        for a, z in run:
+            if z - a >= TITLES * FPS:
+                again[a:z] = True
+                titles[a:z] = 2
     for a, z in rest:
         if not again[(a + z) // 2]:
-            hits[a:z] = True
-    return hits
+            hits[a:z] = 1
+    return hits | titles
 
 
 def loud(hits, gap=100, least=75, share=.2):
     """Breaks from places that were heard elsewhere too."""
     out = []
-    for v, a, b in runs(hits):
+    for v, a, b in runs(hits & 1):
         if not v or b - a < 2 * FPS:
             continue
         a, b = a / FPS, b / FPS
@@ -316,7 +331,9 @@ def loud(hits, gap=100, least=75, share=.2):
             out[-1][3] += 1
         else:
             out.append([a, b, b - a, 1])
-    return [[a, b] for a, b, sure, n in out if b - a >= least and n > 1 and sure >= share * (b - a)]
+    # Titles are heard at both ends of one episode as well. Whole breaks may be repeated too, but those are longer.
+    titles = lambda a, b: b - a < 180 and (hits[int(a * FPS):int(b * FPS)] & 2).mean() > 1.6
+    return [[a, b] for a, b, sure, n in out if b - a >= least and n > 1 and sure >= share * (b - a) and not titles(a, b)]
 
 
 def together(picture, sound, length, hits=None):
@@ -327,7 +344,7 @@ def together(picture, sound, length, hits=None):
     for a, b in picture:
         if b - a > LONGEST:
             continue
-        if hits is not None and hits[int(a * FPS):int(b * FPS)].mean() < .1:
+        if hits is not None and (hits[int(a * FPS):int(b * FPS)] & 1).mean() < .1:
             continue
         # Before the first and after the last break another programme with another mark may be on the recording.
         if (a > 0 and b < length) or b - a < 480:

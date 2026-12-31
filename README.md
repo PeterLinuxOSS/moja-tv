@@ -58,8 +58,8 @@ Reklama, ktorá ešte beží naživo, sa pretočiť nedá. Appka vtedy ponúkne 
 4. Nainštalovať:
 
 ```
-tizen package -t wgt -s <profil> -- MojaTV-1.7.0.wgt
-tizen install -n MojaTV-1.7.0.wgt -t <televízor>
+tizen package -t wgt -s <profil> -- MojaTV-1.7.1.wgt
+tizen install -n MojaTV-1.7.1.wgt -t <televízor>
 ```
 
 Skúšané na jedinom televízore: Samsung Q90R (2019), Tizen 5.0.
@@ -105,7 +105,7 @@ Ako sa reklama spozná:
 
 - Reklamy, upútavky a znelky znejú viackrát, film iba raz. Zvuk nahrávky sa porovná s inými reláciami tej istej stanice.
 - Žiadny zoznam reklám netreba, nové sa nájdu rovnako ako staré.
-- Repríza sa od reklamy odlíši podľa dĺžky.
+- Repríza a zvučka seriálu sa od reklamy odlíšia podľa toho, ako dlho znejú rovnako.
 
 Keď hľadá televízor:
 
@@ -121,6 +121,7 @@ a zverejní **iba časy** reklám. Nahrávky ani zvuk neukladá, ostáva mu len 
 
 - Naraz má otvorenú najviac jednu nahrávku, asi na pol minúty, a hneď ju vráti.
 - 10 staníc: asi 3 % výkonu malého servera a 27 GB sťahovania denne. Strop je v `COLLECT_HOURS`.
+- Na začiatku prejde celý archív (`COLLECT_DEPTH`): 14 dní je jednorazovo asi 300 GB za 2 až 3 dni.
 - Súbory rozdáva Cloudflare zo svojej kópie, počet televízorov server nezaťaží.
 - Účet sa zadáva príkazom `moja-tv-account` priamo na serveri.
 - Adresa je v `app/service/index.js` (`SHARED`).

@@ -8,6 +8,8 @@ ConditionPathExists=/etc/moja-tv-collect/account
 [Service]
 ExecStart=/usr/bin/node /opt/moja-tv-collect/ads/collect.js
 Environment=ADS_PORT=8113 COLLECT_DIR=/var/www/mojatv/breaks PYTHONDONTWRITEBYTECODE=1
+# the whole archive, in hours; and the most hours of broadcast read in one day (an hour is about 0.1 GB)
+Environment=COLLECT_DEPTH=336 COLLECT_HOURS=1500
 LoadCredential=account:/etc/moja-tv-collect/account
 User=mojatv
 StateDirectory=moja-tv-collect

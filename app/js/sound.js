@@ -8,6 +8,7 @@
         var BLOCK = 96, STEP = BLOCK / 2; // three seconds
         var LONGEST = 720; // no commercial break takes longer
         var RERUN = 240; // commercials are not repeated in the same order for so long
+        var GAP = 15, TITLES = 70; // seconds without a gap: the opening or the closing titles of a series
 
         // ---- one 32-bit number for every 32 ms of sound (Haitsma and Kalker)
 
@@ -97,7 +98,7 @@
             return { from: from, at: at };
         }
 
-        // Marks in hits every print of a recording whose three seconds are somewhere in r at another time.
+        // Marks in hits every print of a recording whose three seconds are somewhere in r at another time: 1, in titles plus 2.
         // rows: the prints, and those half a step later. The same commercial seldom starts at the same fraction of a step.
         // later: by how many seconds r starts after it; recordings overlap and the same moment says nothing.
         function heard(rows, r, later, hits) {
@@ -132,14 +133,31 @@
                 }
             });
             // A long piece in the same order is the programme shown again, not commercials: nothing there counts.
-            var again = new Uint8Array(hits.length);
-            places.filter(function (p) {
+            var again = new Uint8Array(hits.length), runs = {};
+            var rest = places.sort(function (a, b) { return a[0] - b[0] || a[1] - b[1]; }).filter(function (p) {
                 var y = p[2] >> 5;
-                if ((long[y - 1] || 0) + (long[y] || 0) + (long[y + 1] || 0) < RERUN * FPS) return true;
-                again.fill(1, p[0], p[1]);
-                return false;
-            }).forEach(function (p) {
-                if (!again[p[0] + p[1] >> 1]) hits.fill(1, p[0], p[1]);
+                if ((long[y - 1] || 0) + (long[y] || 0) + (long[y + 1] || 0) >= RERUN * FPS) {
+                    again.fill(1, p[0], p[1]);
+                    return false;
+                }
+                // The same for shorter pieces, but only those without a gap. An offset at the edge of two boxes belongs to both.
+                [y, y + 1].forEach(function (box) {
+                    var run = runs[box] = runs[box] || [], last = run[run.length - 1];
+                    if (last && p[0] - last[1] <= GAP * FPS) last[1] = Math.max(last[1], p[1]);
+                    else run.push([p[0], p[1]]);
+                });
+                return true;
+            });
+            function mark(from, to, what) { for (var i = from; i < to; i++) hits[i] |= what; }
+            Object.keys(runs).forEach(function (box) {
+                runs[box].forEach(function (r) {
+                    if (r[1] - r[0] < TITLES * FPS) return;
+                    again.fill(1, r[0], r[1]);
+                    mark(r[0], r[1], 2);
+                });
+            });
+            rest.forEach(function (p) {
+                if (!again[p[0] + p[1] >> 1]) mark(p[0], p[1], 1);
             });
         }
 
@@ -148,8 +166,8 @@
         function loud(hits) {
             var out = [], last = null;
             for (var a = 0, b; a < hits.length; a = b) {
-                for (b = a; b < hits.length && hits[b] === hits[a];) b++;
-                if (!hits[a] || b - a < 2 * FPS) continue;
+                for (b = a; b < hits.length && (hits[b] & 1) === (hits[a] & 1);) b++;
+                if (!(hits[a] & 1) || b - a < 2 * FPS) continue;
                 var from = a / FPS, to = b / FPS;
                 if (last && from - last.to < 100) {
                     last.to = to;
@@ -157,7 +175,13 @@
                     last.parts++;
                 } else out.push(last = { from: from, to: to, sure: to - from, parts: 1 });
             }
-            out = out.filter(function (x) { return x.to - x.from >= 75 && x.parts > 1 && x.sure >= 0.2 * (x.to - x.from); });
+            // Titles are heard at both ends of one episode as well. Whole breaks may be repeated too, but those are longer.
+            function titles(x) {
+                var a = Math.floor(x.from * FPS), z = Math.floor(x.to * FPS), n = 0;
+                for (var i = a; i < z; i++) n += hits[i] >> 1;
+                return x.to - x.from < 180 && n > 0.8 * (z - a);
+            }
+            out = out.filter(function (x) { return x.to - x.from >= 75 && x.parts > 1 && x.sure >= 0.2 * (x.to - x.from) && !titles(x); });
             return out.reduce(function (all, x) {
                 var before = all[all.length - 1];
                 if (before && x.from - before[1] < 45) before[1] = x.to;
