@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<widget xmlns:tizen="http://tizen.org/ns/widgets" xmlns="http://www.w3.org/ns/widgets" id="http://moja.tv/app" version="1.7.3" viewmodes="maximized">
+<widget xmlns:tizen="http://tizen.org/ns/widgets" xmlns="http://www.w3.org/ns/widgets" id="http://moja.tv/app" version="1.8.0" viewmodes="maximized">
     <access origin="*" subdomains="true"></access>
     <tizen:application id="MojaTV0001.App" package="MojaTV0001" required_version="3.0"></tizen:application>
-    <content src="index.html"></content>
+    <content src="start.html"></content>
     <feature name="http://tizen.org/feature/screen.size.all"></feature>
     <feature name="http://tizen.org/feature/web.service"></feature>
     <icon src="icon.png"></icon>

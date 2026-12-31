@@ -64,8 +64,8 @@ Pre skúsených, cez Tizen Studio:
 4. Nainštalovať:
 
 ```
-tizen package -t wgt -s <profil> -- MojaTV-1.7.3.wgt
-tizen install -n MojaTV-1.7.3.wgt -t <televízor>
+tizen package -t wgt -s <profil> -- MojaTV-1.8.0.wgt
+tizen install -n MojaTV-1.8.0.wgt -t <televízor>
 ```
 
 Skúšané na jedinom televízore: Samsung Q90R (2019), Tizen 5.0.
@@ -100,6 +100,17 @@ python build.py
 ```
 
 Stačí Python 3. Výsledok je v `build/`.
+
+## Automatická aktualizácia
+
+Od verzie 1.8.0 si appka nové verzie stiahne sama a zapne ich pri ďalšom otvorení. Vypne sa v **Nastavenia → Automatická aktualizácia**.
+
+- Pozrie sa minútu po spustení a potom každých 6 hodín do `docs/update` na webe projektu.
+- Spustí iba to, čo je **podpísané** kľúčom autora. Verejná časť kľúča je v `app/service/update.pem`.
+- Keď sa nová verzia trikrát po sebe nerozbehne, vráti sa tá z balíka.
+- Zmeny v `config.xml`, `start.html`, `js/start.js` a `service/index.js` treba stále nainštalovať.
+
+Vydanie: `python release.py` (treba `cryptography` a súkromný kľúč, ktorý v repozitári nie je) a push `docs/update`.
 
 ## Hľadanie reklám
 
@@ -182,6 +193,7 @@ node test/phone.cjs
 node test/remote.cjs
 node test/lists.cjs
 node test/breaks.cjs
+node test/update.cjs         # treba PW a BROWSER_EXE ako nižšie
 node test/collect.cjs        # FULL=1: aj so skutočným hľadaním
 NODE=node pytest test/test_integration.py   # treba pytest-homeassistant-custom-component
 PW=<cesta k playwright> BROWSER_EXE=<cesta k prehliadaču> node test/run.cjs

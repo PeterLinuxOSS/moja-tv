@@ -49,10 +49,15 @@
             } catch (e) { /* the wait below reports it */ }
         }
         var tries = 0;
+        function again() { return new Promise(function (r) { setTimeout(r, 500); }).then(ask); }
         function ask() {
             return api('ping').catch(function (e) {
                 if (++tries > 40) throw e;
-                return new Promise(function (r) { setTimeout(r, 500); }).then(ask);
+                return again();
+            }).then(function (r) {
+                if (r.version === update.version) return r;
+                if (++tries > 40) throw new Error('service ' + r.version);
+                return update.match(r.version).then(again, again);
             });
         }
         return ask();

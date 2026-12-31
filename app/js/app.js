@@ -186,6 +186,7 @@
         }
         else if (s.name === 'playing') {
             notice();
+            update.fine();
             if (!shown('menu')) showBar();
             needBreaks();
             var a = keeper.archive;
@@ -212,6 +213,7 @@
         } else if (s.name === 'opening') {
             openingTimer = setTimeout(notice, 1200, 'Načítavam…', s.channel.name);
         } else if (s.name === 'retrying') {
+            if (/^(NET|SERVER|CHANNEL|AUTH)$/.test(s.reason)) update.fine(); // not the fault of a new version
             notice('Obnovujem obraz…', (WHY[s.reason] || 'Stream vypadol.') + (s.attempt > 1 ? ' Pokus ' + s.attempt + '.' : ''));
         } else if (s.name === 'noarchive') {
             notice();
@@ -239,6 +241,7 @@
         showMenu(false);
         show('bar', false);
         show('signin', true);
+        update.fine();
         $('signin-error').textContent = error || '';
         $('user').value = account ? account.username : '';
         $('pass').value = '';
@@ -351,6 +354,7 @@
             watch(byId[load('last', 0)] || channels[0]);
         }).catch(function (e) {
             if (e.code === 'BADLOGIN' || e.code === 'SIGNEDOUT') return signIn(e.code === 'BADLOGIN' ? 'Nesprávny e-mail alebo heslo.' : '');
+            if (e.code) update.fine(); // an answer or no internet, not a mistake of ours
             notice('Kanály sa nepodarilo načítať', (WHY[e.code] || e.message) + ' Skúšam znova.');
             setTimeout(begin, 5000);
         });
@@ -1089,7 +1093,7 @@
         if (page === 'about') {
             var tall = height();
             return [
-                { id: 'version', name: 'Verzia', value: about.version || '' },
+                { id: 'version', name: 'Verzia', value: update.version + (update.ready() ? ' (' + update.ready() + ' po otvorení)' : '') },
                 { id: 'author', name: 'Vytvoril', value: 'PeterLinuxOSS' },
                 { id: 'web', name: 'Projekt', value: 'github.com/PeterLinuxOSS/moja-tv' },
                 { id: 'tv', name: 'Televízor', value: (/Tizen [\d.]+/.exec(navigator.userAgent) || ['počítač'])[0] },
@@ -1145,13 +1149,13 @@
         var x = list[pageRow];
         if (k === KEY.UP || k === KEY.DOWN) pageRow = (pageRow + (k === KEY.UP ? -1 : 1) + list.length) % list.length;
         else if (k === KEY.LEFT || k === KEY.BACK || k === KEY.ESC) column = 'groups';
-        else if (k === KEY.OK && x.id === 'out') return question('Odhlásiť sa na tomto televízore?', 'odhlásiť', 'nie', signOut);
+        else if (k === KEY.OK && x.id === 'out') return question('Odhlásiť sa na tomto televízore?', 'Odhlásiť', 'Nie', signOut, null, 1);
         else if (k === KEY.OK && x.id === 'remote' && settings.remote && remote.paired()) {
-            return question('Odpojiť Home Assistant?', 'odpojiť', 'nie', function () {
+            return question('Odpojiť Home Assistant?', 'Odpojiť', 'Nie', function () {
                 settings.next('remote');
                 changed('remote');
                 draw();
-            });
+            }, null, 1);
         } else if ((k === KEY.OK || k === KEY.RIGHT && (x.id !== 'remote' || !settings.remote)) && x.values) {
             settings.next(x.id);
             changed(x.id);
@@ -1259,19 +1263,34 @@
         else if (k === KEY.BACK) leave();
     }
 
-    var answer = null; // { yes, no }
+    var answer = null;
 
-    function question(text, yes, no, onYes, onNo) {
-        answer = { yes: onYes, no: onNo };
+    // Two buttons: ◀ ▶ picks, OK does it. Back is always the second one. first: the one lit at the beginning.
+    function question(text, yes, no, onYes, onNo, first) {
+        answer = { acts: [onYes, onNo], at: first || 0 };
         $('leave-text').textContent = text;
-        hints('leave-keys', [['OK', yes], ['Späť', no]]);
+        $('leave-buttons').innerHTML = '';
+        [yes, no].forEach(function (name) {
+            var b = document.createElement('b');
+            b.textContent = name;
+            $('leave-buttons').appendChild(b);
+        });
+        lightAnswer();
         show('leave', true);
+    }
+
+    function lightAnswer() {
+        [].forEach.call($('leave-buttons').children, function (b, i) { b.className = i === answer.at ? 'on' : ''; });
     }
 
     function questionKey(k) {
         var back = k === KEY.BACK || k === KEY.ESC;
+        if (k === KEY.LEFT || k === KEY.RIGHT) {
+            answer.at = k === KEY.LEFT ? 0 : 1;
+            return lightAnswer();
+        }
         if (k !== KEY.OK && !back) return;
-        var act = back ? answer.no : answer.yes;
+        var act = answer.acts[back ? 1 : answer.at];
         show('leave', false);
         if (act) act();
     }
@@ -1283,7 +1302,7 @@
     }
 
     function leave() {
-        question('Ukončiť Moja TV?', 'ukončiť', 'pozerať ďalej', exit, function () {
+        question('Ukončiť Moja TV?', 'Ukončiť', 'Pozerať ďalej', exit, function () {
             // Staying means going on watching: the list goes away as well.
             if (!shown('menu')) return;
             showMenu(false);
@@ -1299,7 +1318,7 @@
     function checkIdle() {
         var quiet = Date.now() - lastKey;
         if (!settings.idle || !keeper.playing || shown('leave') || quiet < settings.idle * 3600000) return;
-        question('Ešte pozeráš?', 'áno', 'áno');
+        question('Ešte pozeráš?', 'Vypnúť', 'Pozerám ďalej', exit, null, 1);
         setTimeout(function () { if (Date.now() - lastKey > quiet) sleep(); }, 60000);
     }
 
@@ -1465,6 +1484,7 @@
     document.addEventListener('visibilitychange', function () {
         log.write(document.hidden ? 'app put away' : 'app is back');
         if (document.hidden) remote.stop();
+        else if (update.ready() && settings.update && !keeper.at) return location.replace('start.html');
         else if (settings.remote) remote.start();
         if (document.hidden) keeper.stop();
         else if (playing && !shown('signin')) goOnWatching();
@@ -1497,11 +1517,24 @@
         window.addEventListener('resize', fit);
     }
 
+    // ---- new versions
+
+    function lookForUpdate() {
+        if (!settings.update) return;
+        update.look().then(function (v) {
+            if (v) log.write('version ' + v + ' is ready');
+        }, function (e) { log.write('update: ' + (e.message || e)); });
+    }
+    setTimeout(lookForUpdate, 60000);
+    setInterval(lookForUpdate, 6 * 3600000);
+
     notice('Spúšťam…');
     startService().then(function (r) {
         about.version = r.version;
         about.helper = r.helper;
         settings.only('finder', (r.shared ? ['shared'] : []).concat(r.helper ? ['home'] : [], 'tv'));
+        if (load('version', r.version) !== r.version) setTimeout(toast, 6000, 'Appka je aktualizovaná na verziu ' + r.version + '.');
+        save('version', r.version);
         log.write('app started, version ' + r.version + ', ' + (/Tizen [\d.]+/.exec(navigator.userAgent) || ['computer'])[0]);
         if (!account && !r.signedIn) return signIn();
         return (r.signedIn ? Promise.resolve() : api('login', account).catch(function (e) {
@@ -1509,6 +1542,7 @@
         })).then(begin);
     }).catch(function (e) {
         if (e.code === 'BADLOGIN') return signIn('Nesprávny e-mail alebo heslo.');
+        if (update.giveUp()) return;
         notice('Appka sa nespustila', 'Zavri ju a otvor znova. (' + e.message + ')');
     });
 })();

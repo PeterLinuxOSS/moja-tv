@@ -8,6 +8,7 @@
         { id: 'finder', name: 'Reklamy hľadá', values: [['shared', 'Spoločný server'], ['home', 'Počítač doma'], ['tv', 'Televízor']], about: 'Spoločný server má reklamy populárnych staníc hneď. Čo na ňom chýba, sa nájde doma. Server nevie, čo pozeráš: appka si berie celý deň všetkých staníc naraz.' },
         { id: 'idle', name: 'Vypnúť, keď nikto nepozerá', values: [[0, 'Nikdy'], [2, '2 h'], [4, '4 h'], [8, '8 h']], about: 'Ak tak dlho nestlačíš žiadne tlačidlo, appka sa spýta, či ešte pozeráš. Bez odpovede prehrávanie zastaví.' },
         { id: 'remote', name: 'Home Assistant', values: [[false, 'Vypnutý'], [true, 'Zapnutý']], about: 'Televízor sa dá ovládať z Home Assistanta v domácej sieti: kanál, pauza, reklamy. Zapni to a pridaj v ňom integráciu Moja TV.' },
+        { id: 'update', name: 'Automatická aktualizácia', values: [[true, 'Zapnutá'], [false, 'Vypnutá']], about: 'Novú verziu si appka stiahne sama a zapne ju pri ďalšom otvorení. Pri pozeraní ťa nevyruší.' },
         { id: 'log', name: 'Denník na hľadanie chýb', values: [[true, 'Zapnutý'], [false, 'Vypnutý']], about: 'Výpadky, chyby a posledné tlačidlá sa posielajú iba na počítač doma. Heslo ani e-mail v ňom nie sú.' }
     ];
 

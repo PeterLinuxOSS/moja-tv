@@ -12,7 +12,9 @@ app = root / 'app'
 
 def version():
     v = re.search(r'version="([\d.]+)" viewmodes', (app / 'config.xml').read_text(encoding='utf-8'))[1]
-    assert "VERSION = '%s'" % v in (app / 'service/index.js').read_text(encoding='utf-8'), 'versions differ'
+    assert "VERSION = '%s'" % v in (app / 'service/main.js').read_text(encoding='utf-8'), 'versions differ'
+    assert "PACKAGE = '%s'" % v in (app / 'js/start.js').read_text(encoding='utf-8'), 'versions differ'
+    assert 'name="version" content="%s"' % v in (app / 'index.html').read_text(encoding='utf-8'), 'versions differ'
     return v
 
 
