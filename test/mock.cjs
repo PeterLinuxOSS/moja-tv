@@ -74,7 +74,7 @@ function mock(port, second) {
 }
 function stream() {
     fs.rmSync(HLS, { recursive: true, force: true }); fs.mkdirSync(HLS);
-    require('child_process').execFileSync('C:/ffmpeg/bin/ffmpeg.exe', ['-loglevel', 'error', '-f', 'lavfi', '-i', 'testsrc2=size=320x180:rate=10:duration=600', '-c:v', 'libx264', '-preset', 'ultrafast', '-pix_fmt', 'yuv420p', '-g', '20', '-b:v', '200k', '-f', 'hls', '-hls_time', '6', '-hls_playlist_type', 'vod', path.join(HLS, 'arch.m3u8')]);
-    return spawn('C:/ffmpeg/bin/ffmpeg.exe', ['-loglevel', 'error', '-re', '-f', 'lavfi', '-i', 'testsrc2=size=640x360:rate=25', '-f', 'lavfi', '-i', 'sine=frequency=300', '-c:v', 'libx264', '-preset', 'ultrafast', '-pix_fmt', 'yuv420p', '-g', '50', '-b:v', '400k', '-c:a', 'aac', '-ar', '48000', '-f', 'hls', '-hls_time', '2', '-hls_list_size', '6', '-hls_flags', 'delete_segments', path.join(HLS, 'live.m3u8')], { stdio: 'inherit' });
+    require('child_process').execFileSync(process.env.FFMPEG || 'C:/ffmpeg/bin/ffmpeg.exe', ['-loglevel', 'error', '-f', 'lavfi', '-i', 'testsrc2=size=320x180:rate=10:duration=600', '-c:v', 'libx264', '-preset', 'ultrafast', '-pix_fmt', 'yuv420p', '-g', '20', '-b:v', '200k', '-f', 'hls', '-hls_time', '6', '-hls_playlist_type', 'vod', path.join(HLS, 'arch.m3u8')]);
+    return spawn(process.env.FFMPEG || 'C:/ffmpeg/bin/ffmpeg.exe', ['-loglevel', 'error', '-re', '-f', 'lavfi', '-i', 'testsrc2=size=640x360:rate=25', '-f', 'lavfi', '-i', 'sine=frequency=300', '-c:v', 'libx264', '-preset', 'ultrafast', '-pix_fmt', 'yuv420p', '-g', '50', '-b:v', '400k', '-c:a', 'aac', '-ar', '48000', '-f', 'hls', '-hls_time', '2', '-hls_list_size', '6', '-hls_flags', 'delete_segments', path.join(HLS, 'live.m3u8')], { stdio: 'inherit' });
 }
 module.exports = { mock, stream };
