@@ -13,12 +13,14 @@
     // options: api(name, body) -> Promise, player, onState(state), now(), setTimeout, clearTimeout,
     // places: { get(key), set(key, ms) }, where the viewer left the programmes,
     // programmeEnd(channel, start): by the guide, or nothing when it is not known
+    // crossAt(channel, archive): when to go over to the next recording; both have the quarter of an hour after a programme
     function Keeper(options) {
         this.api = options.api;
         this.player = options.player;
         this.onState = options.onState;
         this.places = options.places || { get: function () {}, set: function () {} };
         this.programmeEnd = options.programmeEnd || function () { return 0; };
+        this.crossAt = options.crossAt || function () { return 0; };
         this.now = options.now || function () { return Date.now(); };
         this.later = options.setTimeout || function (f, ms) { return setTimeout(f, ms); };
         this.cancel = options.clearTimeout || function (t) { clearTimeout(t); };
@@ -98,6 +100,7 @@
         var place = this.remember();
         this.paused = false;
         this.archive = null;
+        this.next = null;
         this.gathering = null;
         this.player.close();
         if (this.session) {
@@ -158,7 +161,7 @@
             this.playing = true;
             this.since = this.now();
             this.begun = this.begun || this.since; // of this programme, not of a stream opened again
-            this.state('playing');
+            this.state('playing', this.waiting.next ? 'next' : null);
             this.note(this.waiting.what + ' in ' + (this.now() - this.waiting.from) + ' ms' + (this.attempt ? ', try ' + this.attempt : ''));
         }
         if (this.gathering) {
@@ -172,7 +175,48 @@
             if (!(this.now() - this.kept < 5000)) this.remember();
         }
         if (this.attempt && this.now() - this.since > STABLE) this.attempt = 0;
+        this.lookAhead();
         this.timer('watch', function () { self.problem('stall'); }, STALL_LIMIT);
+    };
+
+    // The recording ends in the middle of the next programme. Opening the next one takes a few seconds, so it is asked for
+    // while this one still plays, and taken over at a moment when it matters least. When that fails, ended() does it.
+    Keeper.prototype.lookAhead = function () {
+        var self = this;
+        var run = this.run;
+        var a = this.archive;
+        if (!a || this.next || this.gathering || a.stop > this.now() || this.now() - this.since < 5000) return;
+        var when = this.crossAt(this.channel, a);
+        if (!when || this.at < when || this.at > a.stop - 3000) return;
+        var next = this.next = {};
+        this.api('archive', { channel: this.channel.id, at: this.at + 1000, all: this.any || this.now() < this.anyUntil, aside: true }).then(function (s) {
+            var fits = run === self.run && self.next === next && s.start > a.start && self.at >= s.start && self.at < s.stop - 60000;
+            if (fits && self.playing && !self.paused && !self.gathering) return self.cross(s);
+            self.api('expire', { id: s.id }).catch(function () {});
+            // Paused or moved elsewhere meanwhile: another time.
+            if (self.next === next && s.start > a.start) self.next = null;
+        }).catch(function () {});
+    };
+
+    Keeper.prototype.cross = function (s) {
+        var self = this;
+        var old = this.session;
+        var place = this.remember();
+        this.run++;
+        this.stopTimers();
+        this.playing = false;
+        this.begun = null;
+        this.attempt = 0;
+        this.next = null;
+        this.furthest = this.at;
+        this.waiting = { what: 'next recording', from: this.now(), next: true };
+        this.player.close();
+        this.api('expire', { id: old.id, place: place }).catch(function () {});
+        this.session = this.archive = s;
+        this.state('crossing');
+        this.keepSession(s.end - s.now);
+        this.timer('watch', function () { self.problem('start'); }, START_LIMIT);
+        this.player.open(s.url, this.at - s.start);
     };
 
     // The player ran out of data and is gathering more. Opening the stream again would only start that over.

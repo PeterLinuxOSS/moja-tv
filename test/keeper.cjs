@@ -10,10 +10,12 @@ function world(options) {
         if (name === 'extend') return Promise.resolve({ end: w.now + 900e3 });
         const id = 's' + ++w.n; w.open.add(id);
         const s = { id, url: 'x', now: w.now, end: w.now + 900e3 };
+        if (name === 'archive' && w.fail && b.aside) { w.open.delete(id); return Promise.reject(Object.assign(new Error('x'), { code: 'NOARCHIVE' })); }
+        w.most = Math.max(w.most || 0, w.open.size);
         if (name === 'archive') { const start = Math.floor((b.at - T0) / (2 * HOUR)) * 2 * HOUR + T0; Object.assign(s, { start, stop: start + 2 * HOUR + 15 * MIN, skip: w.skip, grace: 60, pause: 300 }); }
         return Promise.resolve(s);
     };
-    w.k = new Keeper({ api, player, now: () => w.now, onState: s => w.states.push(s.name), setTimeout: (f, ms) => { const t = { f, at: w.now + ms }; w.timers.push(t); return t; }, clearTimeout: t => { w.timers = w.timers.filter(x => x !== t); } });
+    w.k = new Keeper({ api, player, crossAt: w.crossAt, now: () => w.now, onState: s => w.states.push(s.name), setTimeout: (f, ms) => { const t = { f, at: w.now + ms }; w.timers.push(t); return t; }, clearTimeout: t => { w.timers = w.timers.filter(x => x !== t); } });
     w.settle = async () => { for (let i = 0; i < 12; i++) await null; };
     w.run = async ms => { // half a second at a time
         for (const until = w.now + ms; w.now < until;) {
@@ -44,6 +46,17 @@ const ch = { id: 1, days: 14 }, tests = {
     'a dead stream without a word is opened anew soon': async () => { const w = world(); w.k.play(ch); await w.run(MIN); w.on = false; await w.run(10e3); assert.equal(w.n, 2); },
     'a jump or a switch while gathering': async () => { const w = world(); w.k.play(ch, T0 - 4 * HOUR); await w.run(MIN); w.on = false; w.player.onBuffering(); await w.run(2000); w.k.seek(w.k.time() - 30e3); await w.run(5000); assert.equal(w.k.current, 'playing'); w.on = false; w.player.onBuffering(); await w.run(1000); w.k.play(ch); await w.run(5000); assert.equal(w.k.current, 'playing'); assert.equal(w.open.size, 1); },
     'a line too weak for the best picture': async () => { const w = world(); w.k.play(ch); await w.run(MIN); for (let i = 0; i < 3; i++) { w.on = false; w.player.onBuffering(); await w.run(3000); w.on = true; await w.run(3000); } assert.ok(w.k.anyUntil > w.now); assert.equal(w.k.current, 'playing'); },
+    'the next recording is taken over in the break, not in the middle of the film': async () => {
+        const w = world({ crossAt: (c, a) => a.start + 2 * HOUR + 4 * MIN }); w.k.play(ch, T0 - 4 * HOUR + 115 * MIN); await w.run(8 * MIN); assert.equal(w.n, 1); const before = w.k.time(); await w.run(2 * MIN);
+        assert.equal(w.n, 2); assert.equal(w.k.archive.start, T0 - 2 * HOUR); assert.ok(Math.abs(w.k.time() - before - 2 * MIN) < 5000); assert.equal(w.open.size, 1); assert.equal(w.most, 2); assert.ok(!w.states.includes('ended')); assert.equal(w.states.filter(s => s === 'opening').length, 1); assert.equal(w.k.current, 'playing');
+        await w.run(3 * HOUR); assert.ok(w.open.size === 1 && w.k.current === 'playing');
+    },
+    'the next one is not there: this one plays to its end': async () => { const w = world({ fail: true, end: 135 * MIN, crossAt: (c, a) => a.start + 2 * HOUR }); w.k.play(ch, T0 - 4 * HOUR + 119 * MIN); await w.run(15 * MIN); assert.equal(w.log.filter(x => x === 'archive').length, 2); assert.equal(w.k.archive.start, T0 - 4 * HOUR); await w.run(2 * MIN); assert.ok(w.states.includes('ended')); },
+    'a pause or a jump back while the next one is being opened': async () => {
+        for (const what of ['pause', 'seek']) { const w = world({ crossAt: (c, a) => a.start + 2 * HOUR }); w.k.play(ch, T0 - 4 * HOUR + 119 * MIN); await w.run(50e3); const api = w.k.api; let go; w.k.api = (n, b) => b.aside ? new Promise(r => { go = () => api(n, b).then(r); }) : api(n, b); await w.run(20e3); assert.ok(go);
+            if (what === 'pause') w.k.pause(); else w.k.seek(w.k.time() - 10 * MIN); w.k.api = api; go(); await w.settle(); assert.equal(w.open.size, 1, what); assert.equal(w.k.archive.start, T0 - 4 * HOUR); if (what === 'pause') w.k.resume(); await w.run(12 * MIN); assert.equal(w.k.archive.start, T0 - 2 * HOUR); assert.equal(w.open.size, 1); }
+    },
+    'the next one does not start: opened again at the same place': async () => { const w = world({ crossAt: (c, a) => a.start + 2 * HOUR }); w.k.play(ch, T0 - 4 * HOUR + 119 * MIN); await w.run(50e3); const open = w.player.open; let n = 0; w.player.open = (u, at) => { if (n++) open(u, at); }; await w.run(20e3); const t = w.k.at; await w.run(20e3); assert.equal(w.k.current, 'playing'); assert.ok(w.k.time() >= t && w.k.time() - t < 25e3); assert.equal(w.open.size, 1); },
     'a long evening keeps one stream': async () => { const w = world(); w.k.play(ch); await w.run(3 * HOUR); assert.equal(w.n, 1); assert.equal(w.open.size, 1); assert.ok(w.timers.length < 5); },
 };
 (async () => { let bad = 0; for (const n in tests) try { await tests[n](); console.log('OK  ', n); } catch (e) { bad++; console.log('FAIL', n, e.message.split('\n')[0]); } console.log(bad ? bad + ' failed' : 'all passed'); process.exit(bad ? 1 : 0); })();

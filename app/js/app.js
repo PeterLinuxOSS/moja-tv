@@ -70,7 +70,7 @@
         }
     };
     var log = new Log({ send: function (lines) { return api('note', { lines: lines }); } });
-    var keeper = new Keeper({ api: guarded, player: player, onState: onState, places: places, programmeEnd: programmeEnd, note: note });
+    var keeper = new Keeper({ api: guarded, player: player, onState: onState, places: places, programmeEnd: programmeEnd, crossAt: crossAt, note: note });
     keeper.any = settings.quality === 'auto';
     log.quiet = !settings.log;
 
@@ -179,6 +179,11 @@
         if (s.name === 'paused' && !shown('menu')) openButtons();
         setTimeout(pushRemote);
         if (s.name === 'playing' && s.reason === 'on') notice();
+        else if (s.name === 'playing' && s.reason === 'next') { // the viewer should not notice
+            notice();
+            told = keeper.archive.id;
+            needBreaks();
+        }
         else if (s.name === 'playing') {
             notice();
             if (!shown('menu')) showBar();
@@ -202,6 +207,8 @@
             }
         } else if (s.name === 'gathering') {
             openingTimer = setTimeout(notice, 1500, 'Načítavam…', s.channel.name);
+        } else if (s.name === 'crossing') {
+            openingTimer = setTimeout(notice, 4000, 'Načítavam…', s.channel.name);
         } else if (s.name === 'opening') {
             openingTimer = setTimeout(notice, 1200, 'Načítavam…', s.channel.name);
         } else if (s.name === 'retrying') {
@@ -417,6 +424,19 @@
         var day = shownDay && shownDay.key.indexOf(channel.epg + ':') === 0 ? shownDay.list : [];
         var p = day.concat(programs[channel.epg] || []).filter(function (x) { return Math.abs(x.start - start) < 60000; })[0];
         return p ? p.stop : 0;
+    }
+
+    // Where the few seconds without a picture matter least: in the first break after the programme, or right between the two.
+    function crossAt(channel, a) {
+        var last = a.stop - 20000;
+        var end = programmeEnd(channel, a.start);
+        if (!end || end > last) return last;
+        // Its breaks are asked for in time, and waited for a while.
+        if (keeper.at > end - 180000) wantBreaks(end, 'next', false);
+        var next = breaks[playing.id + '-' + end];
+        if (next && next.state === 'searching' && keeper.at < end + 120000) return 0;
+        var b = breaksBetween(end, last).filter(function (x) { return Math.min(x[1], last) - Math.max(x[0] + 3000, end) > 8000; })[0];
+        return b ? Math.max(b[0] + 3000, end) : end;
     }
 
     function needDay(channel, at) {

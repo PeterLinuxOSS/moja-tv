@@ -14,7 +14,7 @@ var Phone = require('./phone').Phone;
 var Remote = require('./remote').Remote;
 
 var PORT = 8391;
-var VERSION = '1.7.1';
+var VERSION = '1.7.2';
 var SHARED = 'https://mojatv.gameboosting.top'; // times of commercial breaks for every TV, see ads/collect.js
 var server = null;
 
@@ -101,7 +101,7 @@ function start(options) {
             return alone(function () { return platform.session(Number(b.channel)); }).then(function (s) { return prepare(s, b, false); });
         },
         archive: function (b) {
-            return alone(function () { return platform.archive(Number(b.channel), Number(b.at)); }).then(function (s) {
+            return alone(function () { return platform.archive(Number(b.channel), Number(b.at), b.aside === true); }).then(function (s) {
                 ads.remember(Number(b.channel), s);
                 return prepare(s, b, s.stop > s.now);
             });

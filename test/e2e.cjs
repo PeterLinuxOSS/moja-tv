@@ -228,7 +228,14 @@ const SHOT = path.join(__dirname, 'shots'); fs.mkdirSync(SHOT, { recursive: true
                 await press('ArrowLeft'); await press('Enter'); await until(async () => m.archived === m.start + 300e3, 5000, 'opened'); await plays(8000, 'from its start'); await near(3, 5);
                 await until(async () => (await at()) === hm(m.start + 300e3), 3000, 'its bar');
                 await press('ArrowDown'); await press('ArrowRight'); await press('Enter'); await until(async () => m.archived === m.start + 600e3, 5000, 'opened the next'); await plays(8000, 'the next'); await near(3, 5);
-                await press('Escape'); m.half = false;
+                await press('Escape');
+            });
+            await test('the next recording is taken over without a word', async () => {
+                await page.reload(); await plays(15000, 'start'); await until(async () => !(await vis('bar')), 12000, 'bar gone'); await list(); await press('ArrowRight'); await until(async () => /Relácia/.test(await text('d-title')), 5000, 'programmes'); await press('ArrowUp', 12); await sleep(300); await press('Enter'); await plays(12000, 'archive'); const first = m.archived; m.most = 0;
+                await page.evaluate(() => { const v = document.getElementById('video'); v.currentTime = 330; setTimeout(() => { v.currentTime = 414; }, 5000); window.gone = []; const n = document.getElementById('notice'); setInterval(() => { if (n.offsetParent) gone.push(n.textContent); }, 50); });
+                await until(async () => (await t()) < 200, 45000, 'taken over'); assert.equal(m.archived, first + 300e3); await plays(8000, 'goes on'); await near(127, 6); await sleep(1000);
+                assert.equal(m.most, 2, 'the old one plays until the next is ready'); assert.equal(m.sessions.size, 1); assert.deepEqual(await page.evaluate(() => gone), []); assert.ok(!(await vis('bar')), 'the bar came up');
+                m.half = false;
             });
         }
         if (PART === 'G') {

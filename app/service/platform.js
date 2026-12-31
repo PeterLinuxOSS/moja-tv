@@ -246,11 +246,11 @@ Platform.prototype.session = function (channelId) {
     });
 };
 
-// The programme that was on at the given time.
-Platform.prototype.archive = function (channelId, at) {
+// The programme that was on at the given time. aside: the one being watched plays on until this one is ready.
+Platform.prototype.archive = function (channelId, at, aside) {
     var self = this;
     var rec;
-    return this.endOthers().then(function () {
+    return (aside ? Promise.resolve() : this.endOthers()).then(function () {
         return self.call('getRecordingOnChannelAtTime', [channelId, at]);
     }).then(function (r) {
         if (!r || !r.id) throw failure('NOARCHIVE', 'not in the archive');
