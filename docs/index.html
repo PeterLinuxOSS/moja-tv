@@ -81,7 +81,7 @@ body.android .pc,body.android .win,body.pc .android,body.pc .win,body.pc .own,bo
 <li><b>Televízor Samsung</b><span>Smart TV z roku 2017 alebo novší.</span></li>
 <li><b>Mobil alebo počítač</b><span>Mobil s Androidom alebo počítač s Windows.</span></li>
 <li><b>Rovnaká Wi-Fi</b><span>Počítač alebo mobil na tej istej sieti ako televízor.</span></li>
-<li><b>Účet Samsung</b><span class="own">Možno ho netreba. Program si ho vypýta, iba keď ho televízor chce.</span><span class="pc">Je zadarmo. <a href="https://account.samsung.com">account.samsung.com</a></span></li>
+<li class="pc"><b>Účet Samsung</b><span>Je zadarmo. <a href="https://account.samsung.com">account.samsung.com</a></span></li>
 <li><b>Účet TeatrO alebo flexiTV</b><span>E-mail a heslo, ktorými sa prihlasuješ teraz.</span></li>
 <li class="pc"><b>Súbor Moja TV</b><span><a class="btn" href="https://github.com/PeterLinuxOSS/moja-tv/releases/latest/download/MojaTV.wgt">Stiahnuť Moju TV</a><br>Ulož si ho, nerozbaľuj ho.</span></li>
 </ul>
@@ -118,9 +118,9 @@ body.android .pc,body.android .win,body.pc .android,body.pc .win,body.pc .own,bo
 </div></section>
 
 <section class="band step" id="krok4"><div class="in"><div><h2><span class="num">4</span>Pošli Moju TV</h2>
-<ol class="own"><li>Program Moju TV <b>sám stiahne a nainštaluje</b>.</li><li>Televízor nechaj zapnutý.</li><li>Keď si vypýta účet <b>Samsung</b>, prihlás sa.</li><li>Počkaj na <b>Hotovo, je tam!</b></li></ol>
+<ol class="own"><li>Program Moju TV <b>sám stiahne a nainštaluje</b>.</li><li>Televízor nechaj zapnutý.</li><li>Počkaj na <b>Hotovo, je tam!</b></li></ol>
 <div class="pc both"><ol><li>V pomocníkovi klikni <kbd>Install a file…</kbd>.<br>V mobile je to úplne dole: <kbd>WGT / TPK</kbd>.</li><li>Vyber súbor <b>MojaTV</b>.</li><li>Prvýkrát sa prihlás účtom <b>Samsung</b>.</li><li>Počkaj na <kbd>Installation successful</kbd>.</li></ol></div>
-<p class="tip">Tu patrí účet <b>Samsung</b>, nie TeatrO.<br>Televízor nechaj zapnutý.</p>
+<p class="tip pc">Tu patrí účet <b>Samsung</b>, nie TeatrO.<br>Televízor nechaj zapnutý.</p>
 <label class="done"><input type="checkbox" id="d4">Mám to</label></div>
 <div class="app own" aria-hidden="true"><b>Moja TV inštalátor</b><div><strong>Inštalujem Moju TV</strong><div class="bar"><i></i></div><span>Posielam do televízora</span></div></div>
 <div class="phone pc" aria-hidden="true"><div><div class="set"><b>Samsung TV</b><br>● Ready to install</div><div class="row hit"><b>WGT / TPK</b><small>Install a .wgt or .tpk file</small></div><div class="go">Installation successful</div></div></div>
@@ -141,11 +141,12 @@ body.android .pc,body.android .win,body.pc .android,body.pc .win,body.pc .own,bo
 <details><summary>Po 1 2 3 4 5 sa nič neotvorí</summary><ul><li>Na televízore musia byť otvorené Aplikácie, nie domovská obrazovka.</li><li>Čísla posiela program, nie ty ovládačom. Ťukni <b>Okienko nevidím</b> a pošle ich znova.</li><li>Zavri na televízore lištu s číslami, ak je otvorená.</li><li>V Aplikáciách otvor <b>Nastavenia</b> (App Settings) a skús znova.</li></ul></details>
 <details><summary>V políčku Host PC IP už sú nejaké čísla</summary><p>Spadlo tam druhé 1 2 3 4 5. Nič sa nestalo, zmaž ich a napíš adresu.</p></details>
 <details><summary>Program stále píše, že televízor nie je pripravený</summary><ul><li>Skontroluj adresu v Host PC IP. Musí byť presne tá z programu.</li><li>Vytiahni televízor zo zásuvky na minútu a skús znova.</li><li>Mobil mohol dostať inú adresu. Zopakuj krok 2.</li></ul></details>
-<details><summary>Prihlásenie Samsung píše „Access denied“</summary><p>Skús iný prehliadač, napríklad Chrome. Firefox to niekedy blokuje.</p></details>
+<details class="own"><summary>Pýta si účet Samsung</summary><p>Chcú ho len niektoré televízory. Je zadarmo na <a href="https://account.samsung.com">account.samsung.com</a>. Nie je to účet TeatrO.</p></details>
+<details class="pc"><summary>Prihlásenie Samsung píše „Access denied“</summary><p>Skús iný prehliadač, napríklad Chrome. Firefox to niekedy blokuje.</p></details>
 <details><summary>Píše „Author certificate not match“</summary><p>Moja TV už bola nainštalovaná z iného zariadenia. Na televízore ju odinštaluj a zopakuj krok 4. Potom sa treba znova prihlásiť.</p></details>
 <details><summary>Windows nechce program spustiť</summary><ul><li>Modré okno: <b>Ďalšie informácie</b> → <b>Spustiť aj tak</b>. Program nie je podpísaný.</li><li>Smart App Control: nevypínaj ho, na mnohých počítačoch sa už nedá zapnúť späť. Použi radšej mobil s Androidom.</li></ul></details>
 <details><summary>Mobil pred inštaláciou varuje</summary><p>Appka nie je z Obchodu Play, preto sa mobil pýta. Stiahni ju iba odtiaľto. Ochranu Play nevypínaj. Keď ju mobil nepustí, použi počítač.</p></details>
-<details><summary>Prihlásenie cez Google nejde</summary><p>V mobile sa prihlás do účtu Samsung e-mailom a heslom. Heslo si vytvoríš na account.samsung.com cez <b>Zabudnuté heslo</b>.</p></details>
+<details class="pc"><summary>Prihlásenie cez Google nejde</summary><p>V mobile sa prihlás do účtu Samsung e-mailom a heslom. Heslo si vytvoríš na account.samsung.com cez <b>Zabudnuté heslo</b>.</p></details>
 <details><summary>Súbor sa uložil ako .zip</summary><p>Nerozbaľuj ho. Premenuj ho tak, aby sa končil na .wgt.</p></details>
 <details><summary>Vyšla nová verzia, čo teraz?</summary><p>Nič. Appka si ju od verzie 1.8.0 stiahne sama a zapne pri ďalšom otvorení. Staršiu verziu treba raz prepísať: zopakuj krok 4.</p></details>
 <details><summary>Chcem ju odinštalovať</summary><p>Na televízore: Aplikácie → Nastavenia → Moja TV → Odstrániť.</p></details>
