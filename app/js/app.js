@@ -470,7 +470,7 @@
 
     // growing: still on air, so ask again now and then.
     function wantBreaks(start, session, growing) {
-        if (!playing || !settings.ads || !AD_STATIONS.test(playing.name)) return;
+        if (!playing || !settings.ads || settings.finder !== 'shared' && !AD_STATIONS.test(playing.name)) return;
         var key = playing.id + '-' + start;
         var was = breaks[key];
         // Close behind the broadcast every new break matters soon, the end of one that was still on even sooner.
@@ -487,7 +487,15 @@
     // Every answer is better than the one before; the last one says there is no more.
     function askBreaks(mine, channel, what) {
         function wanted() { return !!keeper.at && playing === channel && settings.ads; }
-        (about.helper && settings.finder === 'home' ? api('ads', what) : listener.ask(what, wanted)).then(function (r) {
+        // At home: the computer there when there is one, or this TV.
+        function here() {
+            mine.here = true;
+            if (!AD_STATIONS.test(channel.name)) return { ads: [], more: false };
+            return about.helper && settings.finder !== 'tv' ? api('ads', what) : listener.ask(what, wanted);
+        }
+        (settings.finder !== 'shared' || mine.here ? Promise.resolve(here()) : api('shared', { channel: what.channel, start: what.start }).then(function (r) {
+            return r.known ? r : here();
+        }, here)).then(function (r) {
             mine.list = r.ads;
             mine.until = r.until || 0;
             mine.stop = r.stop || 0;
@@ -1056,7 +1064,7 @@
 
     function pageRows() {
         if (page === 'settings') {
-            return settings.list.filter(function (s) { return s.id === 'log' ? !log.none : s.id === 'finder' ? about.helper && settings.ads : s.id !== 'remote' || !remote.none; }).concat({ id: 'out', name: 'Odhlásiť sa', about: 'Appka zabudne účet na tomto televízore. Obľúbené kanály a nastavenia ostanú.' });
+            return settings.list.filter(function (s) { return s.id === 'log' ? !log.none : s.id === 'finder' ? s.values.length > 1 && settings.ads : s.id !== 'remote' || !remote.none; }).concat({ id: 'out', name: 'Odhlásiť sa', about: 'Appka zabudne účet na tomto televízore. Obľúbené kanály a nastavenia ostanú.' });
         }
         if (page === 'about') {
             var tall = height();
@@ -1473,6 +1481,7 @@
     startService().then(function (r) {
         about.version = r.version;
         about.helper = r.helper;
+        settings.only('finder', (r.shared ? ['shared'] : []).concat(r.helper ? ['home'] : [], 'tv'));
         log.write('app started, version ' + r.version + ', ' + (/Tizen [\d.]+/.exec(navigator.userAgent) || ['computer'])[0]);
         if (!account && !r.signedIn) return signIn();
         return (r.signedIn ? Promise.resolve() : api('login', account).catch(function (e) {

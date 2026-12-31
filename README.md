@@ -24,7 +24,7 @@ Neoficiálna appka pre televízory **Samsung (Tizen)**: živé vysielanie a arch
 | Menu | obraz beží ďalej v okne; nastavenia, prehľad tlačidiel, informácie o appke |
 | Výpadky | stream sa obnoví sám, bez zásahu diváka |
 | Home Assistant | televízor ako prehrávač: kanál, pauza, archív, reklamy (voliteľné) |
-| Reklamy v archíve | pásma na časovej osi a tlačidlo na pretočenie; hľadá ich sám televízor |
+| Reklamy v archíve | pásma na časovej osi a tlačidlo na pretočenie; zo spoločného servera, alebo ich nájde sám televízor |
 
 Pri staniciach, ktoré nedovoľujú pretáčať dopredu, platí ich obmedzenie aj tu.
 Výnimkou je pretočenie celej reklamy.
@@ -58,8 +58,8 @@ Reklama, ktorá ešte beží naživo, sa pretočiť nedá. Appka vtedy ponúkne 
 4. Nainštalovať:
 
 ```
-tizen package -t wgt -s <profil> -- MojaTV-1.6.0.wgt
-tizen install -n MojaTV-1.6.0.wgt -t <televízor>
+tizen package -t wgt -s <profil> -- MojaTV-1.7.0.wgt
+tizen install -n MojaTV-1.7.0.wgt -t <televízor>
 ```
 
 Skúšané na jedinom televízore: Samsung Q90R (2019), Tizen 5.0.
@@ -96,15 +96,36 @@ Stačí Python 3. Výsledok je v `build/`.
 
 ## Hľadanie reklám
 
-Televízor ich nájde **sám**, podľa zvuku. Nič netreba nastavovať.
+Nič netreba nastavovať. Appka skúša po poradí:
 
-- Reklamy, upútavky a znelky znejú viackrát, film iba raz. Appka porovná zvuk nahrávky s inými reláciami tej istej stanice.
-- Žiadny zoznam reklám nemá, nové nájde rovnako ako staré.
-- Čo už počula, si pamätá (40 relácií). S každou ďalšou je hľadanie presnejšie a sťahuje sa menej.
-- Reprízu od reklamy odlíši podľa dĺžky.
+1. **Spoločný server** má časy reklám populárnych staníc hotové. Appka si stiahne jeden malý súbor na deň.
+2. Čo tam chýba, nájde **televízor sám**, podľa zvuku.
+
+Ako sa reklama spozná:
+
+- Reklamy, upútavky a znelky znejú viackrát, film iba raz. Zvuk nahrávky sa porovná s inými reláciami tej istej stanice.
+- Žiadny zoznam reklám netreba, nové sa nájdu rovnako ako staré.
+- Repríza sa od reklamy odlíši podľa dĺžky.
+
+Keď hľadá televízor:
+
+- Čo už počul, si pamätá (40 relácií). S každou ďalšou je hľadanie presnejšie a sťahuje sa menej.
 - Sťahuje len zvuk, asi 1 až 1,5 MB na minútu relácie, iba keď obraz hrá bez problémov.
 
-Vypne sa v **Nastavenia → Reklamy v archíve**.
+Vypne sa v **Nastavenia → Reklamy v archíve**, zdroj sa vyberá v **Reklamy hľadá**.
+
+### Spoločný server
+
+Beží na ňom `ads/collect.js` (Node.js 18+, Python s `numpy`, `ffmpeg`). Prihlási sa vlastným účtom, prejde relácie, ktoré skončili,
+a zverejní **iba časy** reklám. Nahrávky ani zvuk neukladá, ostáva mu len odtlačok zvuku.
+
+- Naraz má otvorenú najviac jednu nahrávku, asi na pol minúty, a hneď ju vráti.
+- 10 staníc: asi 3 % výkonu malého servera a 27 GB sťahovania denne. Strop je v `COLLECT_HOURS`.
+- Súbory rozdáva Cloudflare zo svojej kópie, počet televízorov server nezaťaží.
+- Účet sa zadáva príkazom `moja-tv-account` priamo na serveri.
+- Adresa je v `app/service/index.js` (`SHARED`).
+
+Prevádzkovať ho treba so súhlasom prevádzkovateľa televízie.
 
 ### Počítač doma (voliteľné)
 
@@ -123,12 +144,13 @@ Je rýchlejší a okrem zvuku vidí aj obraz (vekovú značku). Prepína sa v **
 Služba nemá prihlásenie: patrí **iba do domácej siete**, nie na internet.
 Appka jej posiela adresu nahrávky a denník: kanál, výpadky, chyby, rýchlosť a posledné stlačené tlačidlá.
 Heslo, e-mail ani adresy streamov v denníku nie sú. Číta sa cez `journalctl -u moja-tv-ads | grep note:`.
-Bez nastaveného počítača doma sa nič neposiela ani neukladá.
+Bez nastaveného počítača doma sa denník nikam neposiela ani neukladá.
 
 ## Súkromie
 
 - Heslo ostáva v úložisku appky na TV, ak divák nechá zapnuté zapamätanie. Nie je šifrované.
-- Appka hovorí iba so servermi televízie, s počítačom doma, ak je nastavený, a s Home Assistantom, ak ho divák zapne a spojí.
+- Appka hovorí iba so servermi televízie, so spoločným serverom s časmi reklám, s počítačom doma, ak je nastavený, a s Home Assistantom, ak ho divák zapne a spojí.
+- Spoločný server sa nedozvie, čo sa pozerá: appka si berie celý deň všetkých staníc naraz. Účet sa mu neposiela a prístupy sa nezapisujú.
 - Home Assistant sa dozvie kanál, program a stav prehrávania. E-mail ani heslo nie.
 
 ## Vývoj
@@ -137,7 +159,7 @@ Bez nastaveného počítača doma sa nič neposiela ani neukladá.
 |---|---|
 | `app/js` | obrazovka, prehrávanie, obnova streamu |
 | `app/service` | služba na TV: prihlásenie, kanály, archív |
-| `ads` | hľadanie reklám na počítači doma |
+| `ads` | hľadanie reklám na počítači doma a na spoločnom serveri |
 | `custom_components` | integrácia pre Home Assistant |
 | `test` | testy s vlastným testovacím serverom, bez účtu |
 
@@ -150,6 +172,7 @@ node test/keeper.cjs
 node test/log.cjs
 node test/phone.cjs
 node test/remote.cjs
+node test/collect.cjs        # FULL=1: aj so skutočným hľadaním
 NODE=node pytest test/test_integration.py   # treba pytest-homeassistant-custom-component
 PW=<cesta k playwright> BROWSER_EXE=<cesta k prehliadaču> node test/run.cjs
 TV=1 PW=… BROWSER_EXE=… node test/fuzz.cjs 1,2,3

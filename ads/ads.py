@@ -9,6 +9,7 @@
 POST /ads   {"id", "group", "at", "url", "quick"} -> {"ads": [[from, to], ...], "length", "mark": bool, "want": n, "partial": bool}
             quick: from the picture only; partial: the picture is not read whole yet, ask again
 POST /learn {"id", "group", "at", "url"} -> {}   the sound of another programme, to compare with
+POST /again {"id"} -> the same as /ads, from what is known by now; nothing is downloaded
 Times are seconds from the start, "at" is the start in milliseconds, "want" says how many more programmes would help.
 """
 import json, os, re, subprocess, sys, tempfile, threading, time, urllib.parse, urllib.request
@@ -347,9 +348,32 @@ class Programme:
     def __init__(self, group, at):
         self.group, self.at = group, at
         self.lock = threading.Lock()
+        self.file = None  # where the sound is once it is saved
+        self.found, self.length, self.partial = None, 0, False
         self.pictures = {}  # index of the piece: corner
         self.sound = np.zeros((2, 0), np.uint32)  # the second row half a step later
         self.read = 0  # pieces of sound
+
+    @property
+    def sound(self):
+        if self.prints is None:
+            self.prints = self.peek()
+        return self.prints
+
+    @sound.setter
+    def sound(self, value):
+        self.prints = value
+
+    def peek(self):
+        """The sound, without keeping it in memory."""
+        s = self.prints
+        if s is None:
+            try:
+                with np.load(self.file) as z:
+                    s = z['sound']
+            except OSError:  # forgotten meanwhile
+                return np.zeros((2, 0), np.uint32)
+        return np.stack([s, np.zeros_like(s)]) if s.ndim == 1 else s  # from an older version
 
     def look(self, rec, until):
         """Old recordings come slowly; after the given time the rest is left for the next question."""
@@ -411,7 +435,8 @@ class Programme:
 known = OrderedDict()  # name -> Programme
 guard = threading.Lock()
 heavy = threading.Semaphore(1)  # one at a time: it is a small computer
-KEEP = 60
+KEEP = int(os.environ.get('ADS_KEEP', '60'))
+NEAREST = 60  # programmes to compare with
 LOOK = 15  # seconds for pictures in one answer
 
 
@@ -425,6 +450,8 @@ def programme(name, group, at):
             forget(next(iter(known)))
         for old in list(known)[:-8]:
             known[old].pictures = {}
+            if known[old].file and not known[old].lock.locked():
+                known[old].prints = None  # it is on the disk
         return p
 
 
@@ -440,18 +467,24 @@ def forget(name):
 
 def save(name, p):
     if STORE:
-        np.savez(path(name), sound=p.sound, read=p.read, group=p.group, at=p.at)
+        new = path(name) + '.new'
+        with open(new, 'wb') as f:
+            np.savez(f, sound=p.sound, read=p.read, group=p.group, at=p.at, length=p.length, mark=p.found is not None, found=np.array(p.found or [], float).reshape(-1, 2))
+        os.replace(new, path(name))
+        p.file = path(name)
 
 
 def restore():
     files = [f for f in os.listdir(STORE) if f.endswith('.npz')] if STORE else []
     for f in sorted(files, key=lambda f: os.path.getmtime(os.path.join(STORE, f))):
         try:
-            z = np.load(os.path.join(STORE, f))
-            p = known[f[:-4]] = Programme(str(z['group']), int(z['at']))
-            p.sound, p.read = z['sound'], int(z['read'])
-            if p.sound.ndim == 1:  # from an older version
-                p.sound = np.stack([p.sound, np.zeros_like(p.sound)])
+            with np.load(os.path.join(STORE, f)) as z:
+                p = Programme(str(z['group']), int(z['at']))
+                p.read = int(z['read'])
+                p.length = float(z['length']) if 'length' in z.files else z['sound'].shape[-1] / FPS
+                p.found = z['found'].tolist() if 'mark' in z.files and z['mark'] else None
+            p.prints, p.file = None, os.path.join(STORE, f)
+            known[f[:-4]] = p
         except Exception:
             os.unlink(os.path.join(STORE, f))
 
@@ -476,18 +509,31 @@ def find(name, group, at, url, quick=False):
                 return {'ads': together(found or [], [], p.length), 'length': p.length, 'mark': found is not None, 'want': 1, 'partial': p.partial}
             before = p.read
             p.listen(rec)
-            if p.read != before:
+            if p.read != before or found != p.found:
+                p.found = found
                 save(name, p)
-        with guard:
-            others = [o for k, o in known.items() if k != name and o.group == group and o.sound.shape[1]]
-        # Commercials change within days; the nearest programmes say the most.
-        others.sort(key=lambda o: abs(o.at - at))
-        hits = heard(p.sound, p.sound[0])
-        for o in others[:KEEP]:
-            hits |= heard(p.sound, o.sound[0], (o.at - at) / 1000)
-        # At night there are other commercials.
-        near = sum(abs(o.at - at) < 36 * 3600e3 and 7 <= time.localtime(o.at / 1000).tm_hour <= 22 for o in others)
-        return {'ads': together(found or [], loud(hits), p.length, hits if near >= 3 else None), 'length': p.length, 'mark': found is not None, 'want': max(0, 4 - near), 'partial': p.partial}
+        return result(name, p)
+
+
+def again(name):
+    with guard:
+        p = known[name]
+    with p.lock:
+        return result(name, p)
+
+
+def result(name, p):
+    group, at, found, mine = p.group, p.at, p.found, p.peek()
+    with guard:
+        others = [o for k, o in known.items() if k != name and o.group == group and o.read]
+    # Commercials change within days; the nearest programmes say the most.
+    others.sort(key=lambda o: abs(o.at - at))
+    hits = heard(mine, mine[0])
+    for o in others[:NEAREST]:
+        hits |= heard(mine, o.peek()[0], (o.at - at) / 1000)
+    # At night there are other commercials.
+    near = sum(abs(o.at - at) < 36 * 3600e3 and 7 <= time.localtime(o.at / 1000).tm_hour <= 22 for o in others)
+    return {'ads': together(found or [], loud(hits), p.length, hits if near >= 3 else None), 'length': p.length, 'mark': found is not None, 'want': max(0, 4 - near), 'partial': p.partial}
 
 
 waiting = threading.Semaphore(6)  # more questions at once than a household has
@@ -509,7 +555,7 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_POST(self):
         size = int(self.headers.get('Content-Length') or 0)
-        if self.path not in ('/ads', '/learn', '/note') or not 0 < size < 30000:
+        if self.path not in ('/ads', '/learn', '/again', '/note') or not 0 < size < 30000:
             return self.answer(404, {})
         # A web page can send neither: it would have to ask first, or to come under a name of its own.
         if self.headers.get_content_type() != 'application/json' or NAMES and self.headers.get('Host', '').rsplit(':', 1)[0] not in NAMES:
@@ -524,6 +570,8 @@ class Handler(BaseHTTPRequestHandler):
                     print('note:', re.sub(r'[^\w .,:+()/-]', '_', str(l))[:300], flush=True)
                 return self.answer(200, {})
             name = re.sub(r'[^0-9A-Za-z-]', '_', str(b['id']))[:80]
+            if self.path == '/again':
+                return self.answer(200, again(name)) if name in known else self.answer(404, {})
             what = name, str(b.get('group', ''))[:20], int(b.get('at') or name.split('-')[-1]), str(b['url'])
             r = find(*what, quick=b.get('quick') is True) if self.path == '/ads' else learn(*what) or {}
             print(self.path, name, 'quick' if b.get('quick') else '', len(r.get('ads', [])), 'breaks', round(time.time() - t, 1), 's', flush=True)

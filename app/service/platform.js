@@ -41,6 +41,7 @@ function forms(html) {
 function Platform(options) {
     this.base = options.base; // e.g. https://tv.flexitv.sk
     this.web = new web.Web(options);
+    this.model = options.model || 'Tizen 5';
     this.host = url.parse(this.base).hostname;
     this.account = null; // kept in memory only
     this.batch = 0;
@@ -105,7 +106,7 @@ Platform.prototype.login = function (username, password, serial) {
             }
             if (form.name === 'login') {
                 form.fields.serial = serial;
-                form.fields.model = 'Tizen 5';
+                form.fields.model = self.model;
             }
             var base = /<base[^>]*>/i.exec(res.text);
             var from = url.resolve(res.url, base && attr(base[0], 'href') || '');

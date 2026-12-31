@@ -1,5 +1,5 @@
 const PW = process.env.PW; const { chromium } = require(PW);
-const PART = process.argv[2]; const P = { A: 9800, B: 9810, C: 9820, D: 9830, E: 9840, F: 9850, G: 9860, H: 9870, I: 9880, J: 9890, K: 9900, L: 9910 }[PART];
+const PART = process.argv[2]; const P = { A: 9800, B: 9810, C: 9820, D: 9830, E: 9840, F: 9850, G: 9860, H: 9870, I: 9880, J: 9890, K: 9900, L: 9910, M: 9920 }[PART];
 const { mock, stream, BREAK } = require('./mock.cjs'); const dev = require('../dev.cjs');
 const assert = require('assert'); const fs = require('fs'); const path = require('path');
 const SHOT = path.join(__dirname, 'shots'); fs.mkdirSync(SHOT, { recursive: true });
@@ -10,7 +10,7 @@ const SHOT = path.join(__dirname, 'shots'); fs.mkdirSync(SHOT, { recursive: true
         q.on('data', d => t += d);
         q.on('end', () => { const b = JSON.parse(t); if (q.url === '/note') { m.notes = (m.notes || []).concat(b.lines); return r.end('{}'); } (m.ads = m.ads || []).push(Object.assign({ path: q.url }, b)); const learnt = m.ads.filter(x => x.path === '/learn').length; r.end(JSON.stringify(q.url === '/learn' ? {} : m.onAir ? { length: (Date.now() - b.at) / 1000 - 15, ads: [[(m.onAir - b.at) / 1000, m.breakEnd ? (m.breakEnd - b.at) / 1000 : (Date.now() - b.at) / 1000 - 15]], want: 0 } : { length: 600, ads: [[120, b.quick ? 240 : 300]], want: b.quick ? 1 : Math.max(0, 2 - learnt) })); });
     }).listen(P + 3, '127.0.0.1');
-    dev(P, { base: 'http://127.0.0.1:' + (P + 1), allowed: ['127.0.0.1', 'localhost'], streams: ['127.0.0.1'], insecure: true, ads: /[DFGHIK]/.test(PART) && { host: '127.0.0.1', port: P + 3, shortest: 60e3 }, shortest: 60e3, remote: PART === 'K' && { host: '127.0.0.1', port: P + 4 }, phone: PART === 'J' && { host: '127.0.0.1', port: P + 4 }, port: P + 2 });
+    dev(P, { base: 'http://127.0.0.1:' + (P + 1), allowed: ['127.0.0.1', 'localhost'], streams: ['127.0.0.1'], insecure: true, shared: PART === 'M' && 'http://127.0.0.1:' + (P + 5), ads: /[DFGHIKM]/.test(PART) && { host: '127.0.0.1', port: P + 3, shortest: 60e3 }, shortest: 60e3, remote: PART === 'K' && { host: '127.0.0.1', port: P + 4 }, phone: PART === 'J' && { host: '127.0.0.1', port: P + 4 }, port: P + 2 });
     const sleep = ms => new Promise(r => setTimeout(r, ms));
     try {
         browser = await chromium.launch({ executablePath: process.env.BROWSER_EXE, headless: true, args: ['--autoplay-policy=no-user-gesture-required'] });
@@ -170,6 +170,19 @@ const SHOT = path.join(__dirname, 'shots'); fs.mkdirSync(SHOT, { recursive: true
             await test('leaving in the middle gives everything back', async () => { await older(9); await sleep(700); await list(); await press('ArrowDown'); await press('Enter'); await plays(12000, 'live'); await until(async () => m.sessions.size === 1, 15000, 'one session'); });
             await test('sound that cannot be opened does no harm', async () => { m.noSound = true; await page.keyboard.press('ArrowUp'); await older(14); await sleep(3000); assert.ok(await runs()); assert.equal((await marks()).length, 0); m.noSound = false; });
         }
+        if (PART === 'M') {
+            // Breaks from the shared server; what is missing there is found at home.
+            const marks = () => page.evaluate(() => [...document.querySelectorAll('#bar-ads i')].map(x => [parseFloat(x.style.left), parseFloat(x.style.width)])); const press = async (k, n = 1) => { for (let i = 0; i < n; i++) { await page.keyboard.press(k); await sleep(120); } };
+            const T = 600e3, slot = Math.floor((Date.now() - m.shift) / T), all = [], reads = []; for (let i = slot - 200; i < slot; i++) all.push([i * T + m.shift, (i + 1) * T + m.shift, [[60, 180], [300, 420]]]);
+            let mode = 'ok'; const shared = require('http').createServer((q, r) => { reads.push(q.url); if (mode === 'down') return q.socket.destroy(); const day = q.url.slice(8, 18); r.end(JSON.stringify({ v: 1, updated: 1, channels: { 1000: mode === 'empty' ? [] : all.filter(p => new Date(p[0]).toISOString().slice(0, 10) === day) } })); }).listen(P + 5, '127.0.0.1');
+            const older = async n => { await list(); await press('ArrowRight'); await until(async () => /Relácia/.test(await text('d-title')), 5000, 'programmes'); await press('ArrowUp', n); while (/nedostup|archíve nie/i.test(await text('d-next'))) await press('ArrowUp'); await press('Enter'); await plays(12000, 'archive'); };
+            const seen = async f => until(async () => { if (!(await vis('bar'))) await press('ArrowUp'); return f(await marks()); }, 15000, 'marks');
+            await test('the marks come from the shared server, nothing is looked for at home', async () => { await older(3); await seen(w => w.length === 2 && Math.abs(w[0][0] - 10) < .2 && Math.abs(w[1][1] - 20) < .2); await sleep(1500); assert.equal((m.ads || []).length, 0); assert.ok(reads.length <= 2 && reads.every(u => /^\/breaks\/\d{4}-\d\d-\d\d\.js$/.test(u)), String(reads)); await page.screenshot({ path: path.join(SHOT, '22-shared.png') }); });
+            await test('another programme of the day needs no more reading', async () => { const n = reads.length; await older(5); await seen(w => w.length === 2); assert.ok(reads.length <= n + 1, String(reads)); assert.equal((m.ads || []).length, 0); });
+            await test('the choice is in the settings', async () => { const s = await page.evaluate(() => { const x = createSettings((k, d) => d, () => {}); x.only('finder', ['shared', 'tv']); const a = x.finder; x.next('finder'); const b = x.finder; x.next('finder'); return [a, b, x.finder]; }); assert.deepEqual(s, ['shared', 'tv', 'shared']); });
+            for (const x of ['empty', 'down']) await test('server ' + x + ': found at home', async () => { mode = x; m.ads = []; await page.reload(); await page.request.post(`http://127.0.0.1:${P}/api/ping`, { headers: { 'x-moja-tv': '1' }, data: {} }); await plays(15000, 'start'); const now = Date.now() + 6 * 60e3; const old = Date.now; Date.now = () => old() + (x === 'empty' ? 6 : 12) * 60e3; try { await older(x === 'empty' ? 9 : 10); await seen(w => w.length > 0); assert.ok(m.ads.length > 0); } finally { Date.now = old; } });
+            shared.close();
+        }
         if (PART === 'F') {
             await test('a break can be skipped where other skipping is not allowed', async () => {
                 m.forbid = true; m.places = new Proxy({}, { get: () => 130000 });
@@ -248,7 +261,7 @@ const SHOT = path.join(__dirname, 'shots'); fs.mkdirSync(SHOT, { recursive: true
             await test('a programme missing in the archive is told', async () => { m.noArchive = true; await press('Escape'); if (!(await vis('menu'))) await press('Escape'); await until(async () => /Relácia/.test(await text('d-title')), 5000, 'programme'); do await press('ArrowUp'); while (!/^\s*$/.test(await text('d-next'))); await press('Enter'); await until(async () => /nie je v archíve/.test(await text('toast')), 5000, 'message'); assert.ok(await vis('menu')); m.noArchive = false; });
             await test('a channel without an archive', async () => { await press('Escape', 3); await page.keyboard.type('13'); await until(async () => /Kanál 4/.test(await text('bar-name')), 5000, 'channel'); await plays(8000, 'live'); const n = m.calls.getRecordingOnChannelAtTime; await press('ArrowLeft'); assert.match(await text('toast'), /nemá archív/); assert.equal(m.calls.getRecordingOnChannelAtTime, n); });
         }
-        await test('never more than 2 sessions, none left behind', async () => { await sleep(500); assert.ok(m.max <= 2, 'max ' + m.max); assert.equal(m.sessions.size, 1); assert.equal(m.serials.size, 1); return `max ${m.max}, open ${m.sessions.size}, created ${m.created}`; });
+        await test('never more than 2 sessions, none left behind', async () => { await sleep(500); await until(async () => m.sessions.size === 1, 4000, 'one session').catch(() => {}); assert.ok(m.max <= 2, 'max ' + m.max); assert.equal(m.sessions.size, 1); assert.equal(m.serials.size, 1); return `max ${m.max}, open ${m.sessions.size}, created ${m.created}`; });
         await test('no script errors', async () => assert.deepEqual(errors, []));
         console.log('calls', JSON.stringify(m.calls));
     } catch (e) { failed++; console.log('CRASH', e.message); }

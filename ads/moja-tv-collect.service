@@ -1,0 +1,45 @@
+[Unit]
+Description=Moja TV: commercial breaks of popular stations for every TV
+After=network-online.target
+Wants=network-online.target
+# the name and the password, written by moja-tv-account
+ConditionPathExists=/etc/moja-tv-collect/account
+
+[Service]
+ExecStart=/usr/bin/node /opt/moja-tv-collect/ads/collect.js
+Environment=ADS_PORT=8113 COLLECT_DIR=/var/www/mojatv/breaks PYTHONDONTWRITEBYTECODE=1
+LoadCredential=account:/etc/moja-tv-collect/account
+User=mojatv
+StateDirectory=moja-tv-collect
+StateDirectoryMode=0700
+ReadWritePaths=/var/www/mojatv/breaks
+UMask=0022
+PrivateTmp=yes
+ProtectSystem=strict
+ProtectHome=yes
+NoNewPrivileges=yes
+CapabilityBoundingSet=
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+RestrictNamespaces=yes
+LockPersonality=yes
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+Nice=15
+IOSchedulingClass=idle
+CPUQuota=100%
+MemoryMax=600M
+MemorySwapMax=0
+TasksMax=64
+KillMode=mixed
+TimeoutStopSec=30
+Restart=always
+RestartSec=60
+# 3: wrong name or password; trying again could lock the account
+RestartPreventExitStatus=3
+
+[Install]
+WantedBy=multi-user.target

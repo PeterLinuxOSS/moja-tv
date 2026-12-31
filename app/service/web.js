@@ -3,6 +3,7 @@
 var https = require('https');
 var http = require('http');
 var url = require('url');
+var zlib = require('zlib');
 
 function failure(code, message) {
     var e = new Error(message);
@@ -14,6 +15,8 @@ function Web(options) {
     this.allowed = options.allowed; // host names requests and redirects may go to
     this.insecure = options.insecure || false; // plain http, only for the test server
     this.ca = options.ca;
+    this.small = options.small || false; // ask for compressed answers
+    this.name = options.agent || 'Mozilla/5.0 (SMART-TV; Tizen 5.0) MojaTV/1.0';
     this.cookies = [];
     this.agent = new (this.insecure ? http : https).Agent({ keepAlive: true, maxSockets: 6 });
 }
@@ -69,9 +72,10 @@ Web.prototype.once = function (address, body, type, timeout) {
         return Promise.reject(failure('SERVER', 'refused to open ' + u.protocol + '//' + u.hostname));
     }
     return new Promise(function (resolve, reject) {
-        var headers = { 'User-Agent': 'Mozilla/5.0 (SMART-TV; Tizen 5.0) MojaTV/1.0', Accept: '*/*' };
+        var headers = { 'User-Agent': self.name, Accept: '*/*' };
         var cookie = self.cookieHeader(u.hostname, u.pathname || '/');
         if (cookie) headers.Cookie = cookie;
+        if (self.small) headers['Accept-Encoding'] = 'gzip';
         var data = body === null || body === undefined ? null : new Buffer(body, 'utf8');
         if (data) {
             headers['Content-Type'] = type;
@@ -107,7 +111,15 @@ Web.prototype.once = function (address, body, type, timeout) {
                 chunks.push(c);
             });
             res.on('end', function () {
-                finish(null, { status: res.statusCode, location: res.headers.location, url: address, text: Buffer.concat(chunks).toString('utf8') });
+                function whole(data) {
+                    finish(null, { status: res.statusCode, location: res.headers.location, url: address, text: data.toString('utf8') });
+                }
+                var data = Buffer.concat(chunks);
+                if (res.headers['content-encoding'] !== 'gzip') return whole(data);
+                zlib.gunzip(data, function (e, text) {
+                    if (e || text.length > 8e6) finish(e || new Error('too long'));
+                    else whole(text);
+                });
             });
             // Node.js 4 can say "aborted" after a complete answer; "end" still follows then.
             res.on('aborted', function () {

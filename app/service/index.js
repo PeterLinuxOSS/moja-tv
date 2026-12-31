@@ -9,11 +9,13 @@ var Lists = require('./lists').Lists;
 var Web = require('./web').Web;
 var Ads = require('./ads').Ads;
 var Sound = require('./sound').Sound;
+var Shared = require('./shared').Shared;
 var Phone = require('./phone').Phone;
 var Remote = require('./remote').Remote;
 
 var PORT = 8391;
-var VERSION = '1.6.0';
+var VERSION = '1.7.0';
+var SHARED = 'https://mojatv.gameboosting.top'; // times of commercial breaks for every TV, see ads/collect.js
 var server = null;
 
 // home.json, made by whoever builds the app: { "ads": { "host": "192.168.1.10", "port": 8112 } }
@@ -32,6 +34,7 @@ function start(options) {
         allowed: ['tv.flexitv.sk', 'ucet.flexi.sk'],
         streams: ['cdn.flexitv.sk'],
         ads: home().ads,
+        shared: SHARED,
         phone: process.platform === 'linux' && { port: 8392 }, // on the TV; a computer only tries the app
         remote: process.platform === 'linux' && { port: 8393 },
         // The certificate list of Node.js 4 is too old for these servers.
@@ -41,6 +44,7 @@ function start(options) {
     var lists = new Lists(new Web({ allowed: options.streams, insecure: options.insecure, ca: options.ca }));
     var ads = new Ads(options.ads, platform, options.shortest);
     var sound = new Sound(new Web({ allowed: options.streams, insecure: options.insecure, ca: options.ca }), ads);
+    var shared = new Shared({ base: options.shared, insecure: options.insecure, ca: options.ca });
     var phone = new Phone(options.phone);
     var remote = new Remote(options.remote && { port: options.remote.port, host: options.remote.host, version: VERSION });
     // plain: the server's own list, for a player that cannot open ours.
@@ -72,7 +76,7 @@ function start(options) {
     }
     var actions = {
         ping: function () {
-            return Promise.resolve({ version: VERSION, node: process.version, signedIn: !!platform.account, helper: !!options.ads });
+            return Promise.resolve({ version: VERSION, node: process.version, signedIn: !!platform.account, helper: !!options.ads, shared: !!options.shared });
         },
         login: function (b) {
             return platform.login(String(b.username || ''), String(b.password || ''), String(b.serial || '')).then(function () { return {}; });
@@ -103,6 +107,7 @@ function start(options) {
             });
         },
         ads: function (b) { return ads.find(Number(b.channel), Number(b.start), String(b.group), String(b.epg)); },
+        shared: function (b) { return shared.find(Number(b.channel), Number(b.start)); },
         sound: function (b) { return sound.ask(b); },
         soundDone: function () { return sound.done().then(function () { return {}; }); },
         day: function (b) { return platform.day(b.epg, Number(b.from), Number(b.to)).then(function (l) { return { programs: l }; }); },

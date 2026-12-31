@@ -1,0 +1,23 @@
+#!/bin/bash
+# Asks for the account the collector signs in with, and starts it. Run as root.
+set -euo pipefail
+echo "Ucet, ktorym bude server citat archiv (TeatrO / flexiTV)."
+read -rp "E-mail: " name
+read -rsp "Heslo (pri pisani sa nezobrazuje): " word; echo
+[ -n "$name" ] && [ -n "$word" ] || { echo "Prazdne, nic sa nezmenilo."; exit 1; }
+install -d -m 700 /etc/moja-tv-collect
+umask 077
+printf '%s\n%s\n' "$name" "$word" > /etc/moja-tv-collect/account.new
+mv /etc/moja-tv-collect/account.new /etc/moja-tv-collect/account
+unset word
+since=$(date '+%F %T')
+systemctl enable moja-tv-collect >/dev/null 2>&1
+systemctl restart moja-tv-collect
+echo "Ulozene, skusam prihlasenie..."
+for _ in $(seq 1 40); do
+    log=$(journalctl -u moja-tv-collect --since "$since" --no-pager -o cat)
+    if grep -q "wrong name or password" <<<"$log"; then echo "Nespravny e-mail alebo heslo. Spusti to znova."; exit 1; fi
+    if grep -q "^signed in" <<<"$log"; then echo "Prihlasene, hladanie reklam bezi."; exit 0; fi
+    sleep 1
+done
+echo "Zatial bez odpovede. Pozri: journalctl -u moja-tv-collect -n 20"
