@@ -21,9 +21,14 @@ class MojaTvEntity(CoordinatorEntity[MojaTvCoordinator]):
         assert tv
         self._attr_unique_id = f"{tv}_{key}"
         self._attr_translation_key = key
-        self._attr_device_info = DeviceInfo(identifiers={(DOMAIN, tv)}, name=coordinator.config_entry.title, manufacturer="PeterLinuxOSS", model="Moja TV")
-        if mac := coordinator.config_entry.data.get(CONF_MAC):
-            self._attr_device_info["connections"] = {(CONNECTION_NETWORK_MAC, mac)}
+        mac = coordinator.config_entry.data.get(CONF_MAC)
+        self._attr_device_info = DeviceInfo(
+            identifiers={(DOMAIN, tv)},
+            connections={(CONNECTION_NETWORK_MAC, mac)} if mac else set(),
+            name=coordinator.config_entry.title,
+            manufacturer="PeterLinuxOSS",
+            model="Moja TV",
+        )
 
     @property
     def state_now(self) -> dict:
