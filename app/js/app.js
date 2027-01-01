@@ -231,7 +231,10 @@
             if (!a && cameFrom === s.channel.id) toast(liveText || 'Si naživo.');
             liveText = null;
             cameFrom = a ? s.channel.id : null;
-            if (a && keeper.from && a.id !== told) {
+            if (a && returned) {
+                told = a.id;
+                toast('Pokračujem tam, kde si skončil. Zelené tlačidlo = naživo.');
+            } else if (a && keeper.from && a.id !== told) {
                 toast('Pokračujem od ' + hm(keeper.from) + '. Od začiatku: ▼');
                 keeper.from = null;
                 told = a.id;
@@ -239,6 +242,7 @@
                 told = a.id;
                 toast('Prvých ' + a.grace + ' sekúnd môžeš pretáčať aj dopredu, potom už iba dozadu.');
             }
+            returned = false;
         } else if (s.name === 'gathering') {
             openingTimer = setTimeout(notice, 1500, 'Načítavam…', s.channel.name);
         } else if (s.name === 'crossing') {
@@ -248,6 +252,9 @@
         } else if (s.name === 'retrying') {
             if (/^(NET|SERVER|CHANNEL|AUTH)$/.test(s.reason)) update.fine(); // not the fault of a new version
             notice('Obnovujem obraz…', (WHY[s.reason] || 'Stream vypadol.') + (s.attempt > 1 ? ' Pokus ' + s.attempt + '.' : ''));
+        } else if (s.name === 'noarchive' && returned) {
+            returned = false;
+            watch(playing);
         } else if (s.name === 'noarchive') {
             notice();
             toast('Tento program nie je v archíve.');
@@ -356,6 +363,7 @@
         keeper.stop();
         api('logout').catch(function () {});
         localStorage.removeItem('account');
+        localStorage.removeItem('where');
         account = null;
         playing = null;
         signIn();
@@ -384,13 +392,34 @@
             channels.forEach(function (c) { byId[c.id] = c; });
             setGroups(r.categories);
             notice();
-            watch(byId[load('last', 0)] || channels[0]);
+            comeBack();
         }).catch(function (e) {
             if (e.code === 'BADLOGIN' || e.code === 'SIGNEDOUT') return signIn(e.code === 'BADLOGIN' ? 'Nesprávny e-mail alebo heslo.' : '');
             if (e.code) update.fine(); // an answer or no internet, not a mistake of ours
             notice('Kanály sa nepodarilo načítať', (WHY[e.code] || e.message) + ' Skúšam znova.');
             setTimeout(begin, 5000);
         });
+    }
+
+    // A new version or a short look elsewhere must not cost the viewer the place: soon after, the app opens where it was.
+    var RETURN = 900000;
+    var returned = false; // opened so, and nothing has played yet
+
+    function keepPlace() {
+        if (!playing || !keeper.channel && !keeper.at || document.hidden) return;
+        var at = keeper.at || keeper.paused && playing.days && keeper.time();
+        if (at) save('where', { channel: playing.id, at: at, when: Date.now() });
+        else localStorage.removeItem('where');
+    }
+
+    function comeBack() {
+        var w = load('where', null);
+        localStorage.removeItem('where'); // once: a place that does not play must not come again and again
+        var c = w && byId[w.channel];
+        var age = w ? Date.now() - w.when : 0;
+        returned = !!c && age >= 0 && age < RETURN && w.at > 0 && w.at < Date.now() - 90000;
+        if (returned) watch(c, w.at);
+        else watch(byId[load('last', 0)] || channels[0]);
     }
 
     // at: a time in the past, or nothing for live.
@@ -1530,7 +1559,10 @@
     document.addEventListener('visibilitychange', function () {
         log.write(document.hidden ? 'app put away' : 'app is back');
         if (document.hidden) remote.stop();
-        else if (update.ready() && settings.update && !keeper.at) return location.replace('start.html');
+        else if (update.ready() && settings.update) {
+            keepPlace();
+            return location.replace('start.html');
+        }
         else if (settings.remote) remote.start();
         if (document.hidden) keeper.stop();
         else if (playing && !shown('signin')) goOnWatching();
@@ -1542,6 +1574,7 @@
         fillSkip();
         pushRemote();
     }, 1000);
+    setInterval(keepPlace, 3000);
     setInterval(function () {
         if (shown('menu')) draw();
         needBreaks();

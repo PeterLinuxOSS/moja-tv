@@ -1,5 +1,5 @@
 const PW = process.env.PW; const { chromium } = require(PW);
-const PART = process.argv[2]; const P = { A: 9800, B: 9810, C: 9820, D: 9830, E: 9840, F: 9850, G: 9860, H: 9870, I: 9880, J: 9890, K: 9900, L: 9910, M: 9920, N: 9930 }[PART];
+const PART = process.argv[2]; const P = { A: 9800, B: 9810, C: 9820, D: 9830, E: 9840, F: 9850, G: 9860, H: 9870, I: 9880, J: 9890, K: 9900, L: 9910, M: 9920, N: 9930, O: 9940 }[PART];
 const { mock, stream, BREAK } = require('./mock.cjs'); const dev = require('../dev.cjs');
 const assert = require('assert'); const fs = require('fs'); const path = require('path');
 const SHOT = path.join(__dirname, 'shots'); fs.mkdirSync(SHOT, { recursive: true });
@@ -21,6 +21,8 @@ const SHOT = path.join(__dirname, 'shots'); fs.mkdirSync(SHOT, { recursive: true
         const t = () => page.evaluate(() => document.getElementById('video').currentTime);
         const runs = async (ms = 1500) => { const a = await t(); await sleep(ms); const b = await t(); return b > a && a > 0; };
         const until = async (f, ms, what) => { const s = Date.now(); while (Date.now() - s < ms) { if (await f().catch(() => false)) return ((Date.now() - s) / 1000).toFixed(1) + ' s'; await sleep(200); } await page.screenshot({ path: path.join(SHOT, PART + '-fail.png') }); throw new Error('timeout: ' + what); };
+        // Opened again long after: live.
+        const anew = async () => { await page.evaluate(() => { const set = Storage.prototype.setItem; Storage.prototype.setItem = function (k, v) { if (k !== 'where') set.call(this, k, v); }; localStorage.removeItem('where'); }); await page.reload(); };
         const plays = (ms, what) => until(async () => !(await vis('notice')) && await runs(700), ms, what);
         const test = async (name, f) => { try { console.log('OK  ', name, await f() || ''); } catch (e) { failed++; console.log('FAIL', name, e.message.split('\n')[0]); } };
         // Back leads to the list, first it puts away the bar.
@@ -70,7 +72,7 @@ const SHOT = path.join(__dirname, 'shots'); fs.mkdirSync(SHOT, { recursive: true
             await key('ArrowRight'); assert.equal(await lit(), 'Pozerať ďalej'); await key('ArrowRight'); assert.equal(await lit(), 'Pozerať ďalej'); await page.screenshot({ path: path.join(SHOT, '13-leave.png') });
             await key('Enter'); assert.ok(!(await vis('leave')) && !(await vis('menu'))); assert.ok(await runs());
             await ask(); await key('ArrowRight'); await key('ArrowLeft'); assert.equal(await lit(), 'Ukončiť'); await key('Enter'); await until(async () => m.sessions.size === 0, 5000, 'the stream ended');
-            await page.reload(); return plays(15000, 'start');
+            await anew(); return plays(15000, 'start');
         });
         const press = async (k, n = 1) => { for (let i = 0; i < n; i++) await page.keyboard.press(k); };
         // One press at a time, or the steps get bigger.
@@ -106,12 +108,26 @@ const SHOT = path.join(__dirname, 'shots'); fs.mkdirSync(SHOT, { recursive: true
                 await until(async () => (await act('seek', t0 + 130e3)) === '', 8000, 'jump'); await now(s => s.ad === true && s.state === 'playing'); await page.keyboard.press('Escape'); await until(async () => (await act('skip')) === '', 8000, 'skip'); await now(s => s.ad === false && s.at >= t0 + 235e3);
             });
             await test('a quiet picture sends nothing', async () => { const a = await now(s => s.state === 'playing'); await sleep(3000); const r1 = (await ask('/wait', { rev: -1 })).rev; await sleep(4000); assert.equal((await ask('/wait', { rev: -1 })).rev, r1); });
-            await test('kept over a restart of the app', async () => { await page.reload(); await plays(15000, 'start'); await until(async () => { const b = (await web('/hello')).body.boot; const other = b !== boot; boot = b; return other; }, 9000, 'open again'); await now(s => s && s.state === 'playing'); });
+            await test('kept over a restart of the app', async () => { await anew(); await plays(15000, 'start'); await until(async () => { const b = (await web('/hello')).body.boot; const other = b !== boot; boot = b; return other; }, 9000, 'open again'); await now(s => s && s.state === 'playing'); });
             await test('turned off: asks, then everything is closed and forgotten', async () => {
                 await list(); await press('ArrowLeft'); await press('ArrowLeft'); await press('Enter'); await until(async () => { if (/Home Assistant/.test(await text('d-title'))) return true; await press('ArrowDown'); }, 4000, 'row'); await press('Enter'); assert.match(await text('leave'), /Odpojiť/); await press('Enter'); assert.equal((await web('/hello')).status, 200); await press('Enter'); await press('ArrowLeft'); await press('Enter');
                 await until(async () => { try { await web('/hello'); } catch (e) { return true; } }, 4000, 'closed'); assert.deepEqual(await page.evaluate(() => JSON.parse(localStorage.getItem('remote')).keys), []);
             });
             await test('nothing secret in the log', () => { const l = (m.notes || []).join('\n'); assert.ok(!l.includes(who.key) && !/heslo/.test(l)); });
+        }
+        if (PART === 'O') {
+            const press = async (k, n = 1) => { for (let i = 0; i < n; i++) await page.keyboard.press(k); }; const near = async (x, d = 4) => { const a = await t(); assert.ok(Math.abs(a - x) < d, a + ' not near ' + x); };
+            await until(async () => !(await vis('bar')), 12000, 'bar gone'); await list(); await press('ArrowRight'); await until(async () => /Relácia/.test(await text('d-title')), 5000, 'programmes'); await press('ArrowUp', 5); await sleep(300); await press('Enter'); await plays(12000, 'archive'); await press('ArrowRight', 6); await sleep(2200);
+            await test('opened again soon after: the same programme at the same place, also out of a pause', async () => {
+                const key = () => page.evaluate(() => { const e = new Event('keydown'); e.keyCode = 10252; document.dispatchEvent(e); });
+                for (const paused of [false, true]) { await sleep(3500); if (paused) { await key(); await sleep(3500); } const x = await t(), title = await text('bar-title'); await page.reload(); await plays(15000, 'start'); await until(async () => /Pokračujem tam/.test(await text('toast')), 3000, 'told'); await near(x + 2, 7); assert.equal(await page.evaluate(() => document.getElementById('bar-title').textContent), title); assert.equal(m.sessions.size, 1); }
+            });
+            await test('a place that is old, broken or gone: live', async () => {
+                const open = async w => { await page.evaluate(w => { Storage.prototype.setItem.call(localStorage, 'where', w); const set = Storage.prototype.setItem; Storage.prototype.setItem = function (k, v) { if (k !== 'where') set.call(this, k, v); }; }, w); await page.reload(); await plays(15000, 'start'); await until(async () => /Naživo/.test(await text('bar-when')), 5000, 'live ' + w); };
+                const now = Date.now(), last = await page.evaluate(() => Number(localStorage.getItem('last'))); const ok = { channel: last, at: now - 1800e3, when: now };
+                for (const w of ['{', '5', JSON.stringify({ ...ok, when: now - 1000e3 }), JSON.stringify({ ...ok, channel: 7 }), JSON.stringify({ ...ok, at: now - 5000 })]) await open(w);
+                await page.evaluate(w => { Storage.prototype.setItem.call(localStorage, 'where', w); const set = Storage.prototype.setItem; Storage.prototype.setItem = function (k, v) { if (k !== 'where') set.call(this, k, v); }; }, JSON.stringify({ ...ok, when: Date.now() })); await page.reload(); await plays(15000, 'start'); await until(async () => /Pokračujem tam/.test(await text('toast')), 3000, 'the good one');
+            });
         }
         if (PART === 'D') {
             await test('programmes of the channel, older days load on the way', async () => { await list(); await press('ArrowRight'); await until(async () => /Relácia/.test(await text('d-title')), 5000, 'programme'); assert.match(await text('d-time'), /Dnes/); await press('PageUp'); await until(async () => { if (/Včera/.test(await text('d-time'))) return true; await press('PageUp'); }, 6000, 'yesterday'); await page.screenshot({ path: path.join(SHOT, '5-past.png') }); });
@@ -177,7 +193,7 @@ const SHOT = path.join(__dirname, 'shots'); fs.mkdirSync(SHOT, { recursive: true
             await test('the picture was not opened for it, only the sound', async () => { const u = await page.evaluate(() => asked.filter(x => /\.ts/.test(x))); assert.ok(u.length > 100 && u.every(x => /sound\d/.test(x)), String(u.length)); });
             await test('what was heard is kept over a restart', async () => {
                 const before = await page.evaluate(() => new Promise(r => { const q = indexedDB.open('sound', 1); q.onsuccess = () => { const g = q.result.transaction('programmes').objectStore('programmes').getAll(); g.onsuccess = () => r(g.result.map(p => p.prints[0].length)); }; })); assert.ok(before.length >= 3 && before.every(x => x > 18000), String(before));
-                await page.reload(); await page.evaluate(() => { const w = XMLHttpRequest.prototype.open; window.asked = []; XMLHttpRequest.prototype.open = function (a, u) { asked.push(u); return w.apply(this, arguments); }; }); await plays(15000, 'start');
+                await anew(); await page.evaluate(() => { const w = XMLHttpRequest.prototype.open; window.asked = []; XMLHttpRequest.prototype.open = function (a, u) { asked.push(u); return w.apply(this, arguments); }; }); await plays(15000, 'start');
                 await older(2); await until(async () => { if (!(await vis('bar'))) await press('ArrowUp'); return (await marks()).length === 2; }, 12000, 'marks again'); assert.equal((await page.evaluate(() => asked.filter(x => /\.ts/.test(x)))).length, 0);
             });
             await test('leaving in the middle gives everything back', async () => { await older(9); await sleep(700); await list(); await press('ArrowDown'); await press('Enter'); await plays(12000, 'live'); await until(async () => m.sessions.size === 1, 15000, 'one session'); });
@@ -193,9 +209,9 @@ const SHOT = path.join(__dirname, 'shots'); fs.mkdirSync(SHOT, { recursive: true
             await test('told: the fault goes, with a number that is in the settings', async () => { await page.keyboard.press('Enter'); await until(async () => /SCRIPT .*early/.test(lines()), 8000, 'the fault'); assert.ok(!(await vis('leave'))); await settings(); assert.match(await digits(), /^\d{6}$/); assert.equal(got[0].tv, await digits()); assert.match(await text('d-next'), /Odoslané/); assert.doesNotMatch(await text('rows'), /Denník/); await page.screenshot({ path: path.join(SHOT, '23-report.png') }); await page.keyboard.press('Escape'); await page.keyboard.press('Escape'); });
             await test('a fault is told with the last keys, without the account', async () => { await fault('bang divak@example.com'); await until(async () => /SCRIPT .*bang/.test(lines()), 8000, 'the fault'); assert.match(lines(), /before it: .*(OK|LEFT|BACK)/); assert.doesNotMatch(JSON.stringify(got), /example\.com|heslo/); });
             await test('a server that is down loses nothing, the picture goes on', async () => { up = false; await fault('later'); await sleep(4000); assert.ok(await runs()); up = true; await until(async () => /SCRIPT .*later/.test(lines()), 40000, 'later'); });
-            await test('after a restart the same number, not asked again', async () => { const n = got[0].tv; await page.reload(); await plays(15000, 'start'); await sleep(10000); assert.ok(!(await vis('leave'))); await fault('again'); await until(async () => /app started[^]*SCRIPT .*again/.test(lines()), 8000, 'again'); assert.ok(got.every(x => x.tv === n)); });
+            await test('after a restart the same number, not asked again', async () => { const n = got[0].tv; await anew(); await plays(15000, 'start'); await sleep(10000); assert.ok(!(await vis('leave'))); await fault('again'); await until(async () => /app started[^]*SCRIPT .*again/.test(lines()), 8000, 'again'); assert.ok(got.every(x => x.tv === n)); });
             await test('switched off: nothing more, and another number next time', async () => { const n = got[0].tv; await settings(); await page.keyboard.press('Enter'); await sleep(2500); const c = got.length; await fault('after'); await sleep(4000); assert.equal(got.length, c); assert.ok(!(await vis('d-tv'))); await page.keyboard.press('Enter'); await until(async () => /reports switched on/.test(lines()), 8000, 'on'); assert.notEqual(await digits(), n); assert.doesNotMatch(lines(), /SCRIPT .*after/); });
-            await test('refused in the notice: off for good', async () => { await page.evaluate(() => { for (const k of ['told', 'tv', 'settings']) localStorage.removeItem(k); }); const c = got.length; await page.reload(); await plays(15000, 'start'); await fault('refused'); await asked(); await page.keyboard.press('ArrowLeft'); await page.keyboard.press('Enter'); await sleep(4000); await fault('refused too'); await sleep(3500); assert.equal(got.length, c); await settings(); assert.ok(!(await vis('d-tv'))); errors.length = 0; });
+            await test('refused in the notice: off for good', async () => { await page.evaluate(() => { for (const k of ['told', 'tv', 'settings']) localStorage.removeItem(k); }); const c = got.length; await anew(); await plays(15000, 'start'); await fault('refused'); await asked(); await page.keyboard.press('ArrowLeft'); await page.keyboard.press('Enter'); await sleep(4000); await fault('refused too'); await sleep(3500); assert.equal(got.length, c); await settings(); assert.ok(!(await vis('d-tv'))); errors.length = 0; });
             server.close();
         }
         if (PART === 'M') {
@@ -208,7 +224,7 @@ const SHOT = path.join(__dirname, 'shots'); fs.mkdirSync(SHOT, { recursive: true
             await test('the marks come from the shared server, nothing is looked for at home', async () => { await older(3); await seen(w => w.length === 2 && Math.abs(w[0][0] - 10) < .2 && Math.abs(w[1][1] - 20) < .2); await sleep(1500); assert.equal((m.ads || []).length, 0); assert.ok(reads.length <= 2 && reads.every(u => /^\/breaks\/\d{4}-\d\d-\d\d\.js$/.test(u)), String(reads)); await page.screenshot({ path: path.join(SHOT, '22-shared.png') }); });
             await test('another programme of the day needs no more reading', async () => { const n = reads.length; await older(5); await seen(w => w.length === 2); assert.ok(reads.length <= n + 1, String(reads)); assert.equal((m.ads || []).length, 0); });
             await test('the choice is in the settings', async () => { const s = await page.evaluate(() => { const x = createSettings((k, d) => d, () => {}); x.only('finder', ['shared', 'tv']); const a = x.finder; x.next('finder'); const b = x.finder; x.next('finder'); return [a, b, x.finder]; }); assert.deepEqual(s, ['shared', 'tv', 'shared']); });
-            for (const x of ['empty', 'down']) await test('server ' + x + ': found at home', async () => { mode = x; m.ads = []; await page.reload(); await page.request.post(`http://127.0.0.1:${P}/api/ping`, { headers: { 'x-moja-tv': '1' }, data: {} }); await plays(15000, 'start'); const now = Date.now() + 6 * 60e3; const old = Date.now; Date.now = () => old() + (x === 'empty' ? 6 : 12) * 60e3; try { await older(x === 'empty' ? 9 : 10); await seen(w => w.length > 0); assert.ok(m.ads.length > 0); } finally { Date.now = old; } });
+            for (const x of ['empty', 'down']) await test('server ' + x + ': found at home', async () => { mode = x; m.ads = []; await anew(); await page.request.post(`http://127.0.0.1:${P}/api/ping`, { headers: { 'x-moja-tv': '1' }, data: {} }); await plays(15000, 'start'); const now = Date.now() + 6 * 60e3; const old = Date.now; Date.now = () => old() + (x === 'empty' ? 6 : 12) * 60e3; try { await older(x === 'empty' ? 9 : 10); await seen(w => w.length > 0); assert.ok(m.ads.length > 0); } finally { Date.now = old; } });
             shared.close();
         }
         if (PART === 'F') {
@@ -238,11 +254,11 @@ const SHOT = path.join(__dirname, 'shots'); fs.mkdirSync(SHOT, { recursive: true
                 const name = await open(); await near(1.5); await intoBreak(); await press('Enter'); await sleep(7000); const x = await t(); assert.ok(x > 120);
                 await press('PageDown'); await plays(10000, 'another'); await press('PageUp'); await plays(10000, 'back'); assert.match(await text('bar-when'), /Naživo/);
                 assert.equal(await open(), name); await near(x + 1, 5); await sleep(6000); const y = await t();
-                await page.reload(); await plays(15000, 'start'); await until(async () => !(await vis('bar')), 12000, 'bar gone');
+                await anew(); await plays(15000, 'start'); await until(async () => !(await vis('bar')), 12000, 'bar gone');
                 assert.equal(await open(), name); await near(y + 1, 6);
             });
             await test('breaks of the next programme are known while the recording before still plays', async () => {
-                m.half = true; m.ads = []; m.most = 0; await page.reload(); await plays(15000, 'start'); await until(async () => !(await vis('bar')), 12000, 'bar gone');
+                m.half = true; m.ads = []; m.most = 0; await anew(); await plays(15000, 'start'); await until(async () => !(await vis('bar')), 12000, 'bar gone');
                 await list(); await press('ArrowRight'); await until(async () => /Relácia/.test(await text('d-title')), 5000, 'programmes'); await press('ArrowUp', 9); await sleep(300);
                 const first = await text('d-title'); await press('Enter'); await plays(12000, 'archive'); await until(async () => m.ads.length > 0, 5000, 'first question'); const start = m.ads[0].at;
                 await intoBreak(); await press('Enter'); await until(async () => (await vis('skip')) && /[12]:\d\d/.test(await text('skip-text')), 8000, 'button'); await sleep(3000);
@@ -259,7 +275,7 @@ const SHOT = path.join(__dirname, 'shots'); fs.mkdirSync(SHOT, { recursive: true
                 await press('Escape');
             });
             await test('the next recording is taken over without a word', async () => {
-                await page.reload(); await plays(15000, 'start'); await until(async () => !(await vis('bar')), 12000, 'bar gone'); await list(); await press('ArrowRight'); await until(async () => /Relácia/.test(await text('d-title')), 5000, 'programmes'); await press('ArrowUp', 12); await sleep(300); await press('Enter'); await plays(12000, 'archive'); const first = m.archived; m.most = 0;
+                await anew(); await plays(15000, 'start'); await until(async () => !(await vis('bar')), 12000, 'bar gone'); await list(); await press('ArrowRight'); await until(async () => /Relácia/.test(await text('d-title')), 5000, 'programmes'); await press('ArrowUp', 12); await sleep(300); await press('Enter'); await plays(12000, 'archive'); const first = m.archived; m.most = 0;
                 await page.evaluate(() => { const v = document.getElementById('video'); v.currentTime = 330; setTimeout(() => { v.currentTime = 414; }, 5000); window.gone = []; const n = document.getElementById('notice'); setInterval(() => { if (n.offsetParent) gone.push(n.textContent); }, 50); });
                 await until(async () => (await t()) < 200, 45000, 'taken over'); assert.equal(m.archived, first + 300e3); await plays(8000, 'goes on'); await near(127, 6); await sleep(1000);
                 assert.equal(m.most, 2, 'the old one plays until the next is ready'); assert.equal(m.sessions.size, 1); assert.deepEqual(await page.evaluate(() => gone), []); assert.ok(!(await vis('bar')), 'the bar came up');
