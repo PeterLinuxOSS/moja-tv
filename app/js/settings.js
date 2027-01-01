@@ -10,7 +10,7 @@
         { id: 'remote', name: 'Home Assistant', values: [[false, 'Vypnutý'], [true, 'Zapnutý']], about: 'Televízor sa dá ovládať z Home Assistanta v domácej sieti: kanál, pauza, reklamy. Zapni to a pridaj v ňom integráciu Moja TV.' },
         { id: 'update', name: 'Automatická aktualizácia', values: [[true, 'Zapnutá'], [false, 'Vypnutá']], about: 'Novú verziu si appka stiahne sama a zapne ju pri ďalšom otvorení. Pri pozeraní ťa nevyruší.' },
         { id: 'log', name: 'Denník na hľadanie chýb', values: [[true, 'Zapnutý'], [false, 'Vypnutý']], about: 'Výpadky, chyby a posledné tlačidlá sa posielajú iba na počítač doma. Heslo ani e-mail v ňom nie sú.' },
-        { id: 'report', name: 'Hlásenie chýb', values: [[false, 'Vypnuté'], [true, 'Zapnuté']], about: 'Keď niečo nejde, zapni to a povedz číslo televízora tomu, od koho máš appku. Pošlú sa chyby, výpadky, názov stanice, posledné tlačidlá, typ televízora a IP adresa. E-mail ani heslo nie. Po dvoch týždňoch sa to zmaže.' }
+        { id: 'report', name: 'Hlásenie chýb', values: [[true, 'Zapnuté'], [false, 'Vypnuté']], about: 'Keď sa niečo pokazí, autor appky dostane chybu, názov stanice, posledné tlačidlá, typ televízora a IP adresu. E-mail ani heslo nie. Po dvoch týždňoch sa to zmaže.' }
     ];
 
     window.createSettings = function (load, save) {

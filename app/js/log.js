@@ -1,10 +1,13 @@
 'use strict';
 // What happened in the app, for finding bugs. It goes to the computer at home. An app built without one keeps nothing,
-// until the viewer switches reports on; then it goes to the shared server.
+// unless the viewer has been told about reports and left them on; then a fault, with the few lines before it,
+// goes to the shared server.
 // Never in it: the account, what is typed at sign-in, addresses of streams.
 (function (root) {
     var KEEP = 200; // lines waiting while the line is down
     var AT_ONCE = 20;
+    var BEFORE = 20; // lines kept for a fault that may come
+    var FAULT = /ERROR|^\d\d:\d\d:\d\d (SCRIPT|PROMISE|api |update: |before it|reports switched on)|, try \d|piece /;
     var TRAIL = 15; // the last keys and states, added to a problem
 
     // options: send(lines) -> Promise of { off }, now(), setTimeout
@@ -19,6 +22,8 @@
         this.off = false; // no computer at home
         this.none = false; // the same, for the settings
         this.quiet = false; // the viewer does not want it
+        this.faults = false; // send nothing until something goes wrong
+        this.wait = false; // the viewer has not been told yet: keep it here
         this.fine = false; // the last lines arrived
         this.busy = false;
     }
@@ -52,7 +57,16 @@
             this.lines.shift();
             this.lost++;
         }
+        if (this.faults && !this.busy && !this.due()) {
+            while (this.lines.length > BEFORE) this.lines.shift();
+            return;
+        }
         this.soon(2000);
+    };
+
+    // Is there something that should go?
+    Log.prototype.due = function () {
+        return !this.wait && this.lines.some(function (l) { return FAULT.test(l); });
     };
 
     Log.prototype.soon = function (ms) {
@@ -64,6 +78,10 @@
 
     Log.prototype.flush = function () {
         var self = this;
+        if (!this.lines.length) { // thrown away meanwhile
+            this.busy = false;
+            return;
+        }
         var part = this.lines.splice(0, AT_ONCE);
         var lost = this.lost;
         this.lost = 0;
@@ -85,7 +103,16 @@
     };
 
     // There is somebody to send it to after all.
-    Log.prototype.on = function () { this.off = this.none = false; };
+    Log.prototype.on = function () {
+        this.off = this.none = false;
+        if (this.faults ? this.due() : this.lines.length) this.soon(500);
+    };
+
+    // Not wanted any more: what waits is thrown away.
+    Log.prototype.drop = function () {
+        this.lines = [];
+        this.lost = 0;
+    };
 
     Log.prototype.step = function (what) {
         if (this.off) return;

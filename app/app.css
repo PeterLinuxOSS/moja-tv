@@ -143,6 +143,8 @@ body { font-family: "SamsungOneUI", "Samsung One", "Segoe UI", sans-serif; color
 
 #leave { position: absolute; left: 50%; top: 420px; transform: translateX(-50%); padding: 48px 56px 52px; text-align: center; white-space: nowrap; background: #1f2a3b; border-radius: 18px; box-shadow: 0 0 0 1900px rgba(8, 11, 17, .72); }
 #leave p { margin-bottom: 38px; font-size: 42px; font-weight: bold; }
+#leave-more { width: 1000px; margin: -14px auto 38px; font-size: 30px; line-height: 42px; white-space: normal; color: #a9b4c4; }
+#leave-more:empty { display: none; }
 #leave-buttons { display: flex; justify-content: center; }
 #leave-buttons b { min-width: 300px; margin: 0 14px; padding: 20px 40px; font-size: 34px; color: #a9b4c4; border-radius: 44px; background: #2b3850; }
 #leave-buttons b.on { color: #10151f; background: #ffb020; }

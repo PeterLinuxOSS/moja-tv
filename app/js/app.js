@@ -76,17 +76,35 @@
     }); } });
     var keeper = new Keeper({ api: guarded, player: player, onState: onState, places: places, programmeEnd: programmeEnd, crossAt: crossAt, note: note });
     keeper.any = settings.quality === 'auto';
+    log.faults = log.wait = true;
     log.quiet = !settings.log && !settings.report; // until the service says whether there is a computer at home
 
-    // ---- reports of faults, off until the viewer switches them on
+    // ---- reports of faults: on, but nothing leaves the TV before the viewer has been told
 
     function reporting() { return settings.report && !about.helper && about.shared; }
     function startLog() {
         log.quiet = about.helper ? !settings.log : !reporting();
-        if (!reporting()) return;
+        log.faults = !about.helper;
+        log.wait = log.faults && !load('told', false);
+        if (log.quiet) return log.drop();
+        if (!reporting()) return log.on();
         // Without a name: six random digits, new ones each time it is switched on.
         if (!/^\d{6}$/.test(load('tv', ''))) save('tv', String(100000 + crypto.getRandomValues(new Uint32Array(1))[0] % 900000));
         log.on();
+    }
+
+    // Said once, over the picture or over what has failed.
+    function tell() {
+        if (!reporting() || load('told', false)) return;
+        if (shown('leave') || shown('menu') || shown('signin') || document.hidden) return setTimeout(tell, 2000);
+        question('Appka hlási chyby autorovi', 'Vypnúť', 'V poriadku', function () {
+            save('told', true);
+            settings.next('report');
+            changed('report');
+        }, function () {
+            save('told', true);
+            startLog();
+        }, 1, 'Keď sa niečo pokazí, pošle sa chyba, názov stanice, posledné tlačidlá, typ televízora a IP adresa. E-mail ani heslo nie. Po dvoch týždňoch sa to zmaže. Vypneš to aj neskôr v Nastaveniach.');
     }
 
     // The player does not always know; the list of the stream does.
@@ -1157,10 +1175,10 @@
             $('d-number').textContent = (remote.code || '').replace(/^(...)/, '$1 ');
         }
         if (x && x.id === 'report' && reporting()) {
-            $('d-about').textContent = 'Zapnuté. Povedz toto číslo tomu, od koho máš appku. Vypnutím sa prestane posielať.';
+            $('d-about').textContent = x.about;
             show('d-tv', true);
             $('d-tv').querySelector('b').textContent = load('tv', '').replace(/^(...)/, '$1 ');
-            $('d-next').textContent = log.fine ? '✓ Odoslané' : 'Odosielam…';
+            $('d-next').textContent = log.fine ? '✓ Odoslané' : log.due() ? 'Odosielam…' : 'Zatiaľ nebolo čo poslať.';
         }
         hints('keys', x ? [['OK', x.id === 'out' ? 'odhlásiť' : 'zmeniť'], ['▲ ▼', 'vybrať'], ['◀', 'naspäť']] :
             (page === 'settings' ? [['OK', 'otvoriť nastavenia']] : []).concat([['▲ ▼', 'vybrať'], ['◀', 'skupiny'], ['Späť', 'ukončiť appku']]));
@@ -1187,7 +1205,10 @@
 
     function changed(id) {
         log.step('set ' + id + ' ' + settings[id]);
-        if (id === 'report') localStorage.removeItem('tv');
+        if (id === 'report') {
+            localStorage.removeItem('tv');
+            save('told', true); // it is written beside the switch
+        }
         if (id === 'log' || id === 'report') startLog();
         if (id === 'report' && settings.report) log.write('reports switched on, ' + ((/Tizen [\d.]+/.exec(navigator.userAgent) || ['computer'])[0]));
         if (id === 'finder') breaks = {}; // the other one looks from the beginning
@@ -1290,9 +1311,10 @@
     var answer = null;
 
     // Two buttons: ◀ ▶ picks, OK does it. Back is always the second one. first: the one lit at the beginning.
-    function question(text, yes, no, onYes, onNo, first) {
+    function question(text, yes, no, onYes, onNo, first, more) {
         answer = { acts: [onYes, onNo], at: first || 0 };
         $('leave-text').textContent = text;
+        $('leave-more').textContent = more || '';
         $('leave-buttons').innerHTML = '';
         [yes, no].forEach(function (name) {
             var b = document.createElement('b');
@@ -1558,6 +1580,7 @@
         about.helper = r.helper;
         about.shared = r.shared;
         startLog();
+        setTimeout(tell, 8000);
         settings.only('finder', (r.shared ? ['shared'] : []).concat(r.helper ? ['home'] : [], 'tv'));
         if (load('version', r.version) !== r.version) setTimeout(toast, 6000, 'Appka je aktualizovaná na verziu ' + r.version + '.');
         save('version', r.version);

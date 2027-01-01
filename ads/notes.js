@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 'use strict';
-// Reports of faults from TVs whose owner has switched them on. Runs on a server with Node.js 18+, behind nginx.
+// Reports of faults from TVs whose owner has been told and left them on. Runs on a server with Node.js 18+, behind nginx.
 //   POST /notes { v: 1, tv: "482193", app: "1.9.0", model: "QE65Q90R", lines: ["20:15:01 ..."] }
 // Kept as DIR/<day>/<tv>.txt for two weeks, with the address it came from; the app says so where it is switched on.
 // Nothing can be read over HTTP. On the server: "notes.js" lists the TVs, "notes.js 482193" prints what one has sent,

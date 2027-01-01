@@ -66,8 +66,8 @@ Pre skúsených, cez Tizen Studio:
 4. Nainštalovať:
 
 ```
-tizen package -t wgt -s <profil> -- MojaTV-1.9.0.wgt
-tizen install -n MojaTV-1.9.0.wgt -t <televízor>
+tizen package -t wgt -s <profil> -- MojaTV-1.9.1.wgt
+tizen install -n MojaTV-1.9.1.wgt -t <televízor>
 ```
 
 Skúšané na jedinom televízore: Samsung Q90R (2019), Tizen 5.0.
@@ -165,9 +165,9 @@ Je rýchlejší a okrem zvuku vidí aj obraz (vekovú značku). Prepína sa v **
 Služba nemá prihlásenie: patrí **iba do domácej siete**, nie na internet.
 Appka jej posiela adresu nahrávky a denník: kanál, výpadky, chyby, rýchlosť a posledné stlačené tlačidlá.
 Heslo, e-mail ani adresy streamov v denníku nie sú. Číta sa cez `journalctl -u moja-tv-ads | grep note:`.
-Bez nastaveného počítača doma sa denník nikam neposiela ani neukladá, kým si majiteľ televízora sám nezapne
-**Nastavenia → Hlásenie chýb**. Potom ide na spoločný server (`ads/notes.js`) pod náhodným šesťmiestnym číslom:
-chyby, výpadky, názov stanice, posledné tlačidlá, verzia, typ televízora a IP adresa. Po 14 dňoch sa zmaže.
+Bez počítača doma idú na spoločný server (`ads/notes.js`) iba **chyby**, pod náhodným šesťmiestnym číslom: chyba a pár
+riadkov pred ňou, názov stanice, posledné tlačidlá, verzia, typ televízora a IP adresa. Po 14 dňoch sa zmažú.
+Appka to pri prvom spustení povie, dovtedy neposiela nič. Vypne sa tam alebo v **Nastavenia → Hlásenie chýb**.
 
 ## Súkromie
 

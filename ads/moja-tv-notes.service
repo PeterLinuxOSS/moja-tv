@@ -1,5 +1,5 @@
 [Unit]
-Description=Moja TV: reports of faults from TVs whose owner has switched them on
+Description=Moja TV: reports of faults from TVs whose owner left them on
 After=network.target
 
 [Service]
