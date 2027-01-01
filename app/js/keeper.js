@@ -96,7 +96,8 @@
     };
 
     // Ends the current stream and tells the platform, so that it does not count as another viewer.
-    Keeper.prototype.leave = function () {
+    // still: the picture stays standing on the screen.
+    Keeper.prototype.leave = function (still) {
         this.run++;
         this.stopTimers();
         var place = this.remember();
@@ -105,7 +106,7 @@
         this.next = null;
         this.over = null;
         this.gathering = null;
-        this.player.close();
+        if (!still) this.player.close();
         if (this.session) {
             this.api('expire', { id: this.session.id, place: place }).catch(function () {});
             this.session = null;
@@ -249,6 +250,7 @@
 
     Keeper.prototype.problem = function (why) {
         if (why === 'stall') this.weak();
+        if (this.channel && this.paused && !this.session) this.note('standing picture: ' + why);
         if (!this.channel || this.paused || this.timers.retry) return;
         var self = this;
         this.note(why + (this.playing ? ' after ' + Math.round((this.now() - this.since) / 1000) + ' s of picture' : ' without a picture') + (this.gathering ? ', gathering' : '') + ', try ' + (this.attempt + 1), true);
@@ -306,6 +308,7 @@
 
     Keeper.prototype.ended = function () {
         if (this.over) return; // the old picture, still there while the next recording is asked for
+        if (this.paused && !this.session) return this.problem('ended');
         if (!this.archive) return this.problem('ended');
         // The list of a programme still on air ends where it was at opening. This close behind the broadcast
         // it would have to be opened again every half a minute: better to go on live.
@@ -411,9 +414,10 @@
         // The platform allows a pause of a few minutes; after that the stream is opened anew.
         this.timer('release', function () {
             var archive = self.archive;
-            self.leave();
+            self.leave(true);
             self.archive = archive;
             self.paused = true;
+            self.note('long pause, stream given back');
         }, (this.archive && this.archive.pause || 300) * 1000 - 10000);
         this.state('paused');
     };

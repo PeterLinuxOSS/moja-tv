@@ -3,7 +3,7 @@ const Keeper = require('../app/js/keeper.js'), assert = require('assert');
 const HOUR = 3600e3, MIN = 60e3, T0 = Date.UTC(2026, 11, 31, 12);
 function world(options) {
     const w = { now: T0, timers: [], log: [], states: [], open: new Set(), n: 0, skip: true, pos: 0, on: false, end: Infinity, stop: 3 * HOUR, ...options };
-    const player = w.player = { patient: true, open(u, at) { w.pos = at || 0; w.on = true; w.last = w.air && w.k.archive ? w.now - 15e3 - w.k.archive.start : Infinity; w.log.push('open'); }, close() { w.on = false; }, pause() { w.on = false; }, resume() { w.on = true; }, seek(ms) { w.pos = ms; w.on = true; w.log.push('seek'); }, position: () => w.pos };
+    const player = w.player = { patient: true, open(u, at) { w.pos = at || 0; w.on = true; w.black = false; w.last = w.air && w.k.archive ? w.now - 15e3 - w.k.archive.start : Infinity; w.log.push('open'); }, close() { w.on = false; w.black = true; }, pause() { w.on = false; }, resume() { w.on = true; }, seek(ms) { w.pos = ms; w.on = true; w.log.push('seek'); }, position: () => w.pos };
     const api = (name, b) => {
         if (name === 'why') return Promise.resolve({ text: 'x' });
         w.log.push(name);
@@ -37,6 +37,11 @@ const ch = { id: 1, days: 14 }, tests = {
     'the limit holds after a long pause': async () => { const w = world({ skip: false }); w.k.play(ch, T0 - 4 * HOUR); await w.run(5 * MIN); w.k.pause(); await w.run(30 * MIN); const p = w.k.time(); assert.equal(w.k.reach(p + 60e3).limit, 'forward'); w.k.resume(); await w.run(5000); assert.equal(w.k.reach(w.k.time() + 60e3).limit, 'forward'); },
     'a second jump while opening does not lift the limit': async () => { const w = world({ skip: false }); w.k.play(ch, T0 - 4 * HOUR); await w.run(5 * MIN); const t = w.k.time(); w.k.seek(t - 100e3); w.k.seek(t - 120e3); await w.run(3000); assert.equal(w.k.reach(t + 60e3).limit, 'forward'); assert.equal(w.k.reach(t - 10e3).limit, null); },
     'live paused: a jump counts from the picture on screen': async () => { const w = world(); w.k.play(ch); await w.run(MIN); w.k.pause(); const p = w.k.time(); await w.run(3 * MIN); assert.equal(w.k.time(), p); w.k.seek(w.k.time() - 30e3); await w.run(3000); assert.ok(Math.abs(w.k.time() - p + 30e3) < 5000); },
+    'the picture stays standing through a long pause, without a viewer at the platform': async () => {
+        for (const at of [T0 - 4 * HOUR, T0 - 30 * MIN, undefined]) { const w = world(); w.k.play(ch, at); await w.run(5 * MIN); w.k.pause(); const p = w.k.time(); await w.run(40 * MIN); assert.equal(w.open.size, 0); assert.equal(w.black, false); assert.equal(w.k.time(), p);
+            w.k.player.onEnded(); w.k.player.onProblem('PLAYER_ERROR_CONNECTION_FAILED'); w.k.player.onBuffering(); w.k.player.onProgress(); await w.run(MIN); assert.equal(w.open.size, 0); assert.ok(w.k.paused); assert.equal(w.k.time(), p);
+            w.k.resume(); await w.run(5000); assert.ok(w.on); assert.equal(w.open.size, 1); assert.ok(Math.abs(w.k.time() - p) < 6000); w.k.pause(); await w.run(20 * MIN); w.k.stop(); assert.equal(w.black, true); assert.equal(w.open.size, 0); }
+    },
     'live paused for long goes on where it stood': async () => { const w = world(); w.k.play(ch); await w.run(MIN); w.k.pause(); const p = w.k.time(); await w.run(40 * MIN); w.k.resume(); await w.run(3000); assert.ok(Math.abs(w.k.time() - p) < 5000); },
     'a recording shorter than it says moves on': async () => { const w = world({ end: 60 * MIN }); w.k.play(ch, T0 - 4 * HOUR); await w.run(62 * MIN); assert.ok(w.states.includes('ended')); assert.ok(w.log.filter(x => x === 'archive').length < 5); },
     'a programme on air: a jump past the copy opens a new one': async () => { const w = world(); w.now = T0 + HOUR; w.k.play(ch, T0 + 30 * MIN); await w.run(12 * MIN); const n = w.n; w.k.seek(T0 + 65 * MIN); await w.run(3000); assert.equal(w.n, n + 1); assert.ok(Math.abs(w.k.time() - T0 - 65 * MIN) < 5000); w.k.seek(T0 + 40 * MIN); await w.run(3000); assert.equal(w.n, n + 1); },
