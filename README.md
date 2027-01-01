@@ -182,9 +182,12 @@ Bez nastaveného počítača doma sa denník nikam neposiela ani neukladá.
 | `app/service` | služba na TV: prihlásenie, kanály, archív |
 | `ads` | hľadanie reklám na počítači doma a na spoločnom serveri |
 | `custom_components` | integrácia pre Home Assistant |
+| `simulator` | televízor s ovládačom na skúšanie v počítači |
 | `test` | testy s vlastným testovacím serverom, bez účtu |
 
 `node dev.cjs` spustí appku v počítači na <http://localhost:8390>.
+
+`node simulator/simulator.cjs` otvorí televízor s ovládačom na klikanie (treba Edge alebo Chrome). `node simulator/simulator.cjs demo` spustí to isté so skúšobným vysielaním, bez účtu (treba aj `ffmpeg`).
 
 Testy (treba `ffmpeg`, Playwright a Edge alebo Chrome):
 

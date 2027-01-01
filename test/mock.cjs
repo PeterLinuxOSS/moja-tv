@@ -2,7 +2,7 @@
 const http = require('http'), fs = require('fs'), path = require('path'), { spawn } = require('child_process');
 const HLS = path.join(__dirname, 'hls');
 function mock(port, second) {
-    const m = { born: Date.now(), shift: (Date.now() - 300e3) % 600e3, cdn: 'ok', api: 'ok', signedIn: new Set(), logins: 0, serials: new Set(), sessions: new Map(), created: 0, max: 0, calls: {}, account: 'divak@example.com/heslo&1' };
+    const m = { dead: 1005, born: Date.now(), shift: (Date.now() - 300e3) % 600e3, cdn: 'ok', api: 'ok', signedIn: new Set(), logins: 0, serials: new Set(), sessions: new Map(), created: 0, max: 0, calls: {}, account: 'divak@example.com/heslo&1' };
     const a = `http://127.0.0.1:${port}`, b = `http://localhost:${port}`;
     const cookie = (r, n) => ((r.headers.cookie || '').match(new RegExp('(?:^|; )' + n + '=([^;]*)')) || [])[1];
     const js = v => JSON.stringify(v).replace(/[\u0080-\uffff]/g, c => '\\u' + c.charCodeAt(0).toString(16).padStart(4, '0')).replace(/"(\w+)":/g, '$1:').replace(/"@D(\d+)"/g, 'new Date($1)');
@@ -58,7 +58,7 @@ function mock(port, second) {
             if (name === 'getChannels') return ok(chans);
             if (name === 'getChannelCategories') return ok([{ id: 1204, name: 'Slovenské', orderIndex: 5 }, { id: 1205, name: 'České', orderIndex: 6 }, { id: 1201, name: 'Erotické', orderIndex: 100 }]);
             if (name === 'getProgramsForOffsetInterval') { const n = Date.now(); return ok(val('c0-param0').flatMap(id => [{ EPGChannelId: id, title: 'Film „' + id + '“', start: n - 1800e3, stop: n + 1800e3, description: 'Opis <b>' + id }, { EPGChannelId: id, title: 'Správy', start: n + 1800e3, stop: n + 3600e3, description: null }])); }
-            if (name === 'createTVSession') { const id = val('c0-param0'); if (id === 1005) return ok(null); const s = 's' + (++m.created); m.sessions.set(s, id); m.max = Math.max(m.max, m.sessions.size); return ok({ id: s, playbackUrl: `${a}/cdn/livetop.m3u8?token=${s}`, end: '@D' + (Date.now() + (m.short || 902000)) }); }
+            if (name === 'createTVSession') { const id = val('c0-param0'); if (id === m.dead) return ok(null); const s = 's' + (++m.created); m.sessions.set(s, id); m.max = Math.max(m.max, m.sessions.size); return ok({ id: s, playbackUrl: `${a}/cdn/livetop.m3u8?token=${s}`, end: '@D' + (Date.now() + (m.short || 902000)) }); }
             const T = 600e3, slot = x => Math.floor((x - m.shift) / T); // the current programme began 5 minutes before the start
             if (name === 'getProgramsForTimeInterval') { const o = []; for (let t = slot(val('c0-param1')) * T + m.shift; t < val('c0-param2'); t += m.half ? T / 2 : T) o.push({ EPGChannelId: val('c0-param0')[0], title: 'Relácia ' + new Date(t).toISOString().slice(5, 16), start: t, stop: t + (m.half ? T / 2 : T), description: 'Opis', catchupAllowed: !m.half && (slot(m.born) - slot(t)) % 7 === 4 ? false : null }); return ok(o); }
             // half: programmes of five minutes, each recording goes on over the next one

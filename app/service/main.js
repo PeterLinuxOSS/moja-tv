@@ -29,10 +29,8 @@ function home() {
     }
 }
 
-// update: from index.js, checks and runs newer versions of the app.
-function start(options, update) {
-    if (server) return server;
-    options = options || {
+function defaults() {
+    return {
         base: 'https://tv.flexitv.sk',
         allowed: ['tv.flexitv.sk', 'ucet.flexi.sk'],
         streams: ['cdn.flexitv.sk'],
@@ -43,6 +41,12 @@ function start(options, update) {
         // The certificate list of Node.js 4 is too old for these servers.
         ca: fs.readFileSync(path.join(__dirname, 'ca.pem'), 'utf8').split(/(?=-----BEGIN)/)
     };
+}
+
+// update: from index.js, checks and runs newer versions of the app.
+function start(options, update) {
+    if (server) return server;
+    options = options || defaults();
     var platform = new Platform(options);
     var lists = new Lists(new Web({ allowed: options.streams, insecure: options.insecure, ca: options.ca }));
     var ads = new Ads(options.ads, platform, options.shortest);
@@ -200,4 +204,4 @@ function stop() {
     sockets.slice().forEach(function (s) { s.destroy(); });
 }
 
-module.exports = { start: start, stop: stop, version: VERSION };
+module.exports = { start: start, stop: stop, defaults: defaults, version: VERSION };

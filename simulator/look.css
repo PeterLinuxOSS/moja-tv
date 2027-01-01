@@ -1,0 +1,40 @@
+* { box-sizing: border-box; }
+html, body { height: 100%; margin: 0; }
+body { display: flex; align-items: center; justify-content: center; gap: min(4vw, 56px); padding: 20px 28px; overflow: hidden; font: 15px 'Segoe UI', system-ui, sans-serif; color: #d9dee6; background: linear-gradient(#39424e 0 72%, #4a3c32 72% 73%, #2c241f 73%); user-select: none; }
+button { font: inherit; color: inherit; border: 0; padding: 0; background: none; cursor: pointer; }
+main { --w: min(100vw - 310px, (100vh - 130px) * 16 / 9); width: var(--w); }
+#set { position: relative; }
+#screen { position: relative; aspect-ratio: 16 / 9; overflow: hidden; border: 6px solid #07090c; border-radius: 6px; background: #000; box-shadow: 0 24px 60px #0008; }
+#stage { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; transform-origin: 0 0; }
+#stage > * { position: absolute; inset: 0; width: 1920px; height: 1080px; border: 0; }
+#home, #off { visibility: hidden; }
+#home.on, #off.on { visibility: visible; }
+#off { background: #050608; }
+#home { background: linear-gradient(160deg, #26364f, #0d131e); }
+#time { position: absolute; right: 90px; top: 60px; font-size: 44px; }
+#apps { position: absolute; left: 90px; bottom: 110px; }
+#tile { width: 340px; padding-bottom: 20px; border-radius: 14px; overflow: hidden; background: #f2f4f7; color: #10151f; font-size: 32px; font-weight: 600; outline: 8px solid #fff; outline-offset: 8px; }
+#tile img { display: block; width: 340px; height: 200px; padding: 22px 0; object-fit: contain; margin-bottom: 18px; background: #10151f; }
+#stage > #level { inset: auto 70px 70px auto; width: 420px; height: 90px; display: flex; align-items: center; gap: 24px; padding: 0 30px; border-radius: 14px; background: #10151fe6; font-size: 36px; opacity: 0; transition: opacity .2s; pointer-events: none; }
+#stage > #level.on { opacity: 1; }
+#level b { width: 66px; } #level i { flex: 1; height: 8px; border-radius: 4px; background: #3b4a60; } #level u { display: block; height: 8px; border-radius: 4px; background: #fff; }
+#foot { width: 34%; height: 12px; margin: 0 auto; background: #12161c; clip-path: polygon(8% 0, 92% 0, 100% 100%, 0 100%); }
+#tip { margin: 18px 0 0; text-align: center; color: #d9cfc6; } #tip b { color: #fff; font-weight: 600; } #tip a { color: #ffb020; } #tip span { display: block; margin-top: 6px; }
+#remote { flex: none; position: relative; width: 176px; height: min(600px, 100vh - 40px); padding: 22px 20px; display: flex; flex-direction: column; align-items: center; justify-content: space-between; border-radius: 88px; background: linear-gradient(90deg, #23272e, #15181d 30% 80%, #0e1013); box-shadow: 0 18px 44px #0009, inset 0 1px 0 #fff2; }
+#remote svg { width: 24px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.round { width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center; background: #2b3038; }
+.round.red { color: #ff6b62; }
+.pair, .three { display: flex; width: 100%; justify-content: space-between; } .pair { padding: 0 14px; } .three { margin: 0 -4px; }
+#remote button:hover { background-color: #3a414c; } #remote button.down-now { background-color: #ffb020; color: #10151f; }
+em { width: 18px; height: 6px; border-radius: 3px; } .green { background: #35c26b; } em.red { background: #ff4d43; } .yellow { background: #ffd23f; }
+#ring { position: relative; width: 136px; height: 136px; border-radius: 50%; overflow: hidden; background: #2b3038; flex: none; }
+#ring button { position: absolute; inset: 0; background-color: transparent; }
+#ring .up { clip-path: polygon(0 0, 100% 0, 50% 50%); } #ring .right { clip-path: polygon(100% 0, 100% 100%, 50% 50%); } #ring .down { clip-path: polygon(100% 100%, 0 100%, 50% 50%); } #ring .left { clip-path: polygon(0 100%, 0 0, 50% 50%); }
+#ring button:not(.ok)::after { content: ''; position: absolute; width: 8px; height: 8px; border: solid currentColor; border-width: 2px 0 0 2px; }
+#ring .up::after { left: 64px; top: 16px; rotate: 45deg; } #ring .right::after { right: 15px; top: 64px; rotate: 135deg; } #ring .down::after { left: 64px; bottom: 16px; rotate: 225deg; } #ring .left::after { left: 15px; top: 64px; rotate: -45deg; }
+#ring .ok { inset: 37px; border-radius: 50%; background-color: #15181d; font-weight: 600; }
+.rocker { width: 46px; height: 126px; display: flex; flex-direction: column; align-items: center; border-radius: 23px; overflow: hidden; background: #2b3038; font-size: 11px; color: #aab2be; }
+.rocker button { width: 46px; flex: 1; display: grid; place-items: center; font-size: 22px; color: #e6eaf0; } .rocker span { line-height: 18px; }
+#pad { position: absolute; left: 12px; right: 12px; bottom: 54px; display: none; grid-template-columns: repeat(3, 1fr); gap: 8px; padding: 12px; border-radius: 22px; background: #0e1013; box-shadow: 0 0 0 1px #3a414c, 0 12px 30px #000a; }
+.pad #pad { display: grid; }
+#pad button { height: 42px; border-radius: 12px; display: grid; place-items: center; background: #2b3038; font-size: 18px; }

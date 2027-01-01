@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="sk">
+<head>
+<meta charset="utf-8">
+<title>Moja TV – televízor na skúšanie</title>
+<link rel="icon" href="/icon.png">
+<link rel="stylesheet" href="look.css">
+</head>
+<body>
+<main>
+  <div id="set">
+    <div id="screen">
+      <div id="stage">
+        <iframe id="app" title="Obrazovka televízora" allow="autoplay"></iframe>
+        <div id="home">
+          <div id="time"></div>
+          <div id="apps"><button id="tile"><img src="/icon.png" alt=""><span>Moja TV</span></button></div>
+        </div>
+        <div id="level"><b></b><i><u></u></i></div>
+        <div id="off"></div>
+      </div>
+    </div>
+    <div id="foot"></div>
+  </div>
+  <p id="tip">Klikaj na ovládač alebo používaj klávesnicu: <b>šípky</b>, <b>Enter</b> = OK, <b>Esc</b> = Späť, <b>Page Up / Down</b> = kanál, <b>čísla</b><span id="other"></span></p>
+</main>
+<div id="remote">
+  <button data-do="power" class="round red" aria-label="Vypnúť a zapnúť" title="Vypnúť a zapnúť"><svg viewBox="0 0 24 24"><path d="M12 4v8M7.5 7a7 7 0 1 0 9 0"/></svg></button>
+  <div class="pair"><button data-do="pad" class="round" aria-label="Čísla a farebné tlačidlá" title="Čísla a farebné tlačidlá">123</button><button data-key="404" class="round" aria-label="Zelené tlačidlo" title="Zelené tlačidlo: naživo"><em class="green"></em></button></div>
+  <div id="ring">
+    <button data-key="38" data-hold class="up" aria-label="Hore"></button><button data-key="39" data-hold class="right" aria-label="Doprava"></button>
+    <button data-key="40" data-hold class="down" aria-label="Dole"></button><button data-key="37" data-hold class="left" aria-label="Doľava"></button>
+    <button data-key="13" class="ok" aria-label="OK">OK</button>
+  </div>
+  <div class="three">
+    <button data-key="10009" class="round" aria-label="Späť" title="Späť"><svg viewBox="0 0 24 24"><path d="M9 6L5 10l4 4M5 10h9a5 5 0 0 1 0 10h-3"/></svg></button>
+    <button data-do="home" class="round" aria-label="Domov" title="Domov"><svg viewBox="0 0 24 24"><path d="M4 12l8-7 8 7M7 10v9h10v-9"/></svg></button>
+    <button data-key="10252" class="round" aria-label="Pauza a pokračovať" title="Pauza a pokračovať"><svg viewBox="0 0 24 24"><path d="M5 7v10l7-5zM16 7v10M20 7v10"/></svg></button>
+  </div>
+  <div class="pair">
+    <div class="rocker"><button data-do="louder" data-hold aria-label="Hlasnejšie">+</button><span>VOL</span><button data-do="quieter" data-hold aria-label="Tichšie">−</button></div>
+    <div class="rocker"><button data-key="427" aria-label="Ďalší kanál"><svg viewBox="0 0 24 24"><path d="M6 15l6-6 6 6"/></svg></button><span>CH</span><button data-key="428" aria-label="Predošlý kanál"><svg viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg></button></div>
+  </div>
+  <div id="pad">
+    <button data-key="49">1</button><button data-key="50">2</button><button data-key="51">3</button>
+    <button data-key="52">4</button><button data-key="53">5</button><button data-key="54">6</button>
+    <button data-key="55">7</button><button data-key="56">8</button><button data-key="57">9</button>
+    <button data-key="403" aria-label="Červené"><em class="red"></em></button><button data-key="48">0</button><button data-key="405" aria-label="Žlté"><em class="yellow"></em></button>
+  </div>
+</div>
+<script src="remote.js"></script>
+</body>
+</html>
