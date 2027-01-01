@@ -9,7 +9,7 @@ Neoficiálna appka pre televízory **Samsung (Tizen)**: živé vysielanie a arch
 
 **In English:** an unofficial Samsung TV (Tizen) client for your own TeatrO / flexiTV subscription in Slovakia and Czechia, and a
 Home Assistant integration (`moja_tv`) that shows the TV as a media player: channel, pause, seeking, skipping a commercial break.
-To set it up, switch on *Nastavenia → Home Assistant* in the TV app, add **Moja TV** in Home Assistant and type the address and
+To set it up, search for **Moja TV** in HACS, download it and restart Home Assistant. Then switch on *Nastavenia → Home Assistant* in the TV app, add **Moja TV** in Home Assistant and type the address and
 the code shown on the TV. The two talk directly over the home network.
 
 ![Zoznam kanálov](docs/kanaly.png)
@@ -83,8 +83,11 @@ Home Assistant hovorí priamo s televízorom v domácej sieti, nič ďalšie net
 
 ![Kód pre Home Assistant](docs/home-assistant.png)
 
-1. Cez HACS: **⋮ → Custom repositories** → `PeterLinuxOSS/moja-tv`, typ *Integration* → stiahnuť → Home Assistant reštartovať.
-   Alebo ručne: priečinok [`custom_components/moja_tv`](custom_components/moja_tv) skopírovať do `config/custom_components` a Home Assistant reštartovať.
+1. V **HACS** vyhľadať **Moja TV** → stiahnuť → Home Assistant reštartovať.
+
+   [![Otvoriť v HACS](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=PeterLinuxOSS&repository=moja-tv&category=integration)
+
+   Bez HACS: priečinok [`custom_components/moja_tv`](custom_components/moja_tv) skopírovať do `config/custom_components` a Home Assistant reštartovať.
 2. V appke: **Nastavenia → Home Assistant → Zapnutý**. Vpravo sa ukáže adresa a kód.
 3. V Home Assistante: **Nastavenia → Zariadenia a služby → Pridať integráciu → Moja TV**, napísať adresu a kód.
 
