@@ -7,6 +7,11 @@ Neoficiálna appka pre televízory **Samsung (Tizen)**: živé vysielanie a arch
 > Neoficiálny súkromný projekt. Nie je od prevádzkovateľa služby a nemá s ním nič spoločné.
 > Treba vlastné predplatné. Appka neobchádza ochranu obsahu ani prihlásenie.
 
+**In English:** an unofficial Samsung TV (Tizen) client for your own TeatrO / flexiTV subscription in Slovakia and Czechia, and a
+Home Assistant integration (`moja_tv`) that shows the TV as a media player: channel, pause, seeking, skipping a commercial break.
+To set it up, switch on *Nastavenia → Home Assistant* in the TV app, add **Moja TV** in Home Assistant and type the address and
+the code shown on the TV. The two talk directly over the home network.
+
 ![Zoznam kanálov](docs/kanaly.png)
 ![Archív s vyznačenou reklamou](docs/reklamy.png)
 ![Nastavenia](docs/nastavenia.png)
@@ -66,8 +71,8 @@ Pre skúsených, cez Tizen Studio:
 4. Nainštalovať:
 
 ```
-tizen package -t wgt -s <profil> -- MojaTV-1.9.2.wgt
-tizen install -n MojaTV-1.9.2.wgt -t <televízor>
+tizen package -t wgt -s <profil> -- MojaTV-1.9.3.wgt
+tizen install -n MojaTV-1.9.3.wgt -t <televízor>
 ```
 
 Skúšané na jedinom televízore: Samsung Q90R (2019), Tizen 5.0.
@@ -208,3 +213,7 @@ TV=1 PW=… BROWSER_EXE=… node test/fuzz.cjs 1,2,3
 ```
 
 Kód beží na Chromium 63 a Node.js 4, preto je napísaný v staršom JavaScripte.
+
+## Licencia
+
+[MIT](LICENSE)
