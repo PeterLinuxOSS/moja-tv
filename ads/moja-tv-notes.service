@@ -1,0 +1,34 @@
+[Unit]
+Description=Moja TV: reports of faults from TVs whose owner has switched them on
+After=network.target
+
+[Service]
+ExecStart=/usr/bin/node /opt/moja-tv-notes/notes.js serve
+Environment=NOTES_PORT=8119 NOTES_DIR=/var/lib/moja-tv-notes
+DynamicUser=yes
+StateDirectory=moja-tv-notes
+StateDirectoryMode=0700
+UMask=0077
+PrivateTmp=yes
+ProtectSystem=strict
+ProtectHome=yes
+NoNewPrivileges=yes
+CapabilityBoundingSet=
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictAddressFamilies=AF_INET AF_UNIX
+IPAddressDeny=any
+IPAddressAllow=localhost
+RestrictNamespaces=yes
+LockPersonality=yes
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+MemoryMax=150M
+TasksMax=32
+Restart=always
+RestartSec=10
+
+[Install]
+WantedBy=multi-user.target

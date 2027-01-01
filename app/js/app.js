@@ -69,10 +69,25 @@
             save('places', list.slice(-100));
         }
     };
-    var log = new Log({ send: function (lines) { return api('note', { lines: lines }); } });
+    var log = new Log({ send: function (lines) { return api('note', { lines: lines, tv: reporting() ? load('tv', '') : undefined }).then(function (r) {
+        // The settings say that it has arrived.
+        if (reporting() && shown('menu') && page === 'settings') setTimeout(draw, 100);
+        return r;
+    }); } });
     var keeper = new Keeper({ api: guarded, player: player, onState: onState, places: places, programmeEnd: programmeEnd, crossAt: crossAt, note: note });
     keeper.any = settings.quality === 'auto';
-    log.quiet = !settings.log;
+    log.quiet = !settings.log && !settings.report; // until the service says whether there is a computer at home
+
+    // ---- reports of faults, off until the viewer switches them on
+
+    function reporting() { return settings.report && !about.helper && about.shared; }
+    function startLog() {
+        log.quiet = about.helper ? !settings.log : !reporting();
+        if (!reporting()) return;
+        // Without a name: six random digits, new ones each time it is switched on.
+        if (!/^\d{6}$/.test(load('tv', ''))) save('tv', String(100000 + crypto.getRandomValues(new Uint32Array(1))[0] % 900000));
+        log.on();
+    }
 
     // The player does not always know; the list of the stream does.
     function height() { return player.height() || keeper.session && keeper.session.height || 0; }
@@ -1030,6 +1045,7 @@
         $('list').classList.toggle('dim', column === 'groups' && !page);
         $('d-playing').textContent = playing ? 'Práve hrá ' + playing.name : '';
         show('d-code', false);
+        show('d-tv', false);
         if (programmes) return drawPast();
         drawPages();
         var list = groups[group].list;
@@ -1088,7 +1104,7 @@
 
     function pageRows() {
         if (page === 'settings') {
-            return settings.list.filter(function (s) { return s.id === 'log' ? !log.none : s.id === 'finder' ? s.values.length > 1 && settings.ads : s.id !== 'remote' || !remote.none; }).concat({ id: 'out', name: 'Odhlásiť sa', about: 'Appka zabudne účet na tomto televízore. Obľúbené kanály a nastavenia ostanú.' });
+            return settings.list.filter(function (s) { return s.id === 'log' ? about.helper : s.id === 'report' ? about.shared && !about.helper : s.id === 'finder' ? s.values.length > 1 && settings.ads : s.id !== 'remote' || !remote.none; }).concat({ id: 'out', name: 'Odhlásiť sa', about: 'Appka zabudne účet na tomto televízore. Obľúbené kanály a nastavenia ostanú.' });
         }
         if (page === 'about') {
             var tall = height();
@@ -1098,7 +1114,7 @@
                 { id: 'web', name: 'Projekt', value: 'github.com/PeterLinuxOSS/moja-tv' },
                 { id: 'tv', name: 'Televízor', value: (/Tizen [\d.]+/.exec(navigator.userAgent) || ['počítač'])[0] },
                 { id: 'picture', name: 'Obraz', value: !keeper.playing || !tall ? 'nehrá' : (QUALITY[tall] || '') + ' ' + tall + 'p' },
-                { id: 'home', name: 'Počítač doma', value: log.none ? 'nenastavený' : log.quiet ? 'denník vypnutý' : log.fine ? 'pripojený' : 'neodpovedá' }
+                { id: 'home', name: 'Počítač doma', value: !about.helper ? 'nenastavený' : log.quiet ? 'denník vypnutý' : log.fine ? 'pripojený' : 'neodpovedá' }
             ];
         }
         return [];
@@ -1140,6 +1156,12 @@
             $('d-address').textContent = remote.address || '';
             $('d-number').textContent = (remote.code || '').replace(/^(...)/, '$1 ');
         }
+        if (x && x.id === 'report' && reporting()) {
+            $('d-about').textContent = 'Zapnuté. Povedz toto číslo tomu, od koho máš appku. Vypnutím sa prestane posielať.';
+            show('d-tv', true);
+            $('d-tv').querySelector('b').textContent = load('tv', '').replace(/^(...)/, '$1 ');
+            $('d-next').textContent = log.fine ? '✓ Odoslané' : 'Odosielam…';
+        }
         hints('keys', x ? [['OK', x.id === 'out' ? 'odhlásiť' : 'zmeniť'], ['▲ ▼', 'vybrať'], ['◀', 'naspäť']] :
             (page === 'settings' ? [['OK', 'otvoriť nastavenia']] : []).concat([['▲ ▼', 'vybrať'], ['◀', 'skupiny'], ['Späť', 'ukončiť appku']]));
     }
@@ -1165,7 +1187,9 @@
 
     function changed(id) {
         log.step('set ' + id + ' ' + settings[id]);
-        if (id === 'log') log.quiet = !settings.log;
+        if (id === 'report') localStorage.removeItem('tv');
+        if (id === 'log' || id === 'report') startLog();
+        if (id === 'report' && settings.report) log.write('reports switched on, ' + ((/Tizen [\d.]+/.exec(navigator.userAgent) || ['computer'])[0]));
         if (id === 'finder') breaks = {}; // the other one looks from the beginning
         if (id === 'ads' || id === 'finder') needBreaks();
         if (id === 'remote') {
@@ -1532,6 +1556,8 @@
     startService().then(function (r) {
         about.version = r.version;
         about.helper = r.helper;
+        about.shared = r.shared;
+        startLog();
         settings.only('finder', (r.shared ? ['shared'] : []).concat(r.helper ? ['home'] : [], 'tv'));
         if (load('version', r.version) !== r.version) setTimeout(toast, 6000, 'Appka je aktualizovaná na verziu ' + r.version + '.');
         save('version', r.version);

@@ -108,11 +108,11 @@ body { font-family: "SamsungOneUI", "Samsung One", "Segoe UI", sans-serif; color
 #d-time:empty { display: none; }
 #d-about { max-height: 200px; margin-top: 18px; overflow: hidden; font-size: 28px; line-height: 40px; }
 #pages.near::before { content: "◀"; position: absolute; right: 22px; top: 92px; padding: 2px 12px; line-height: 28px; font-size: 22px; color: #f2f4f7; border: 2px solid #5b6b80; border-radius: 8px; }
-#d-code { margin-top: 24px; padding: 20px 28px; background: #1f2a3b; border-radius: 16px; }
-#d-code span { display: block; font-size: 24px; color: #a9b4c4; }
-#d-code b { display: block; font-size: 40px; }
-#d-code #d-number { font-size: 56px; letter-spacing: 6px; color: #ffb020; }
-#d-code.hidden { display: none; }
+#d-code, #d-tv { margin-top: 24px; padding: 20px 28px; background: #1f2a3b; border-radius: 16px; }
+#d-code span, #d-tv span { display: block; font-size: 24px; color: #a9b4c4; }
+#d-code b, #d-tv b { display: block; font-size: 40px; }
+#d-code #d-number, #d-tv b { font-size: 56px; letter-spacing: 6px; color: #ffb020; }
+#d-code.hidden, #d-tv.hidden { display: none; }
 #d-next { margin-top: 18px; font-size: 27px; color: #a9b4c4; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 #keys { position: absolute; left: 0; right: 0; bottom: 0; }
 

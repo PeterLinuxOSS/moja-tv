@@ -1,5 +1,5 @@
 const PW = process.env.PW; const { chromium } = require(PW);
-const PART = process.argv[2]; const P = { A: 9800, B: 9810, C: 9820, D: 9830, E: 9840, F: 9850, G: 9860, H: 9870, I: 9880, J: 9890, K: 9900, L: 9910, M: 9920 }[PART];
+const PART = process.argv[2]; const P = { A: 9800, B: 9810, C: 9820, D: 9830, E: 9840, F: 9850, G: 9860, H: 9870, I: 9880, J: 9890, K: 9900, L: 9910, M: 9920, N: 9930 }[PART];
 const { mock, stream, BREAK } = require('./mock.cjs'); const dev = require('../dev.cjs');
 const assert = require('assert'); const fs = require('fs'); const path = require('path');
 const SHOT = path.join(__dirname, 'shots'); fs.mkdirSync(SHOT, { recursive: true });
@@ -10,7 +10,7 @@ const SHOT = path.join(__dirname, 'shots'); fs.mkdirSync(SHOT, { recursive: true
         q.on('data', d => t += d);
         q.on('end', () => { const b = JSON.parse(t); if (q.url === '/note') { m.notes = (m.notes || []).concat(b.lines); return r.end('{}'); } (m.ads = m.ads || []).push(Object.assign({ path: q.url }, b)); const learnt = m.ads.filter(x => x.path === '/learn').length; r.end(JSON.stringify(q.url === '/learn' ? {} : m.onAir ? { length: (Date.now() - b.at) / 1000 - 15, ads: [[(m.onAir - b.at) / 1000, m.breakEnd ? (m.breakEnd - b.at) / 1000 : (Date.now() - b.at) / 1000 - 15]], want: 0 } : { length: 600, ads: [[120, b.quick ? 240 : 300]], want: b.quick ? 1 : Math.max(0, 2 - learnt) })); });
     }).listen(P + 3, '127.0.0.1');
-    dev(P, { base: 'http://127.0.0.1:' + (P + 1), allowed: ['127.0.0.1', 'localhost'], streams: ['127.0.0.1'], insecure: true, shared: PART === 'M' && 'http://127.0.0.1:' + (P + 5), ads: /[DFGHIKM]/.test(PART) && { host: '127.0.0.1', port: P + 3, shortest: 60e3 }, shortest: 60e3, remote: PART === 'K' && { host: '127.0.0.1', port: P + 4 }, phone: PART === 'J' && { host: '127.0.0.1', port: P + 4 }, port: P + 2 });
+    dev(P, { base: 'http://127.0.0.1:' + (P + 1), allowed: ['127.0.0.1', 'localhost'], streams: ['127.0.0.1'], insecure: true, shared: /[MN]/.test(PART) && 'http://127.0.0.1:' + (P + 5), ads: /[DFGHIKM]/.test(PART) && { host: '127.0.0.1', port: P + 3, shortest: 60e3 }, shortest: 60e3, remote: PART === 'K' && { host: '127.0.0.1', port: P + 4 }, phone: PART === 'J' && { host: '127.0.0.1', port: P + 4 }, port: P + 2 });
     const sleep = ms => new Promise(r => setTimeout(r, ms));
     try {
         browser = await chromium.launch({ executablePath: process.env.BROWSER_EXE, headless: true, args: ['--autoplay-policy=no-user-gesture-required'] });
@@ -177,6 +177,19 @@ const SHOT = path.join(__dirname, 'shots'); fs.mkdirSync(SHOT, { recursive: true
             });
             await test('leaving in the middle gives everything back', async () => { await older(9); await sleep(700); await list(); await press('ArrowDown'); await press('Enter'); await plays(12000, 'live'); await until(async () => m.sessions.size === 1, 15000, 'one session'); });
             await test('sound that cannot be opened does no harm', async () => { m.noSound = true; await page.keyboard.press('ArrowUp'); await older(14); await sleep(3000); assert.ok(await runs()); assert.equal((await marks()).length, 0); m.noSound = false; });
+        }
+        if (PART === 'N') {
+            // Reports of faults: off until the viewer switches them on, and off again at once.
+            const got = []; let up = true; const server = require('http').createServer((q, r) => { let t = ''; q.on('data', d => t += d); q.on('end', () => { if (q.url !== '/notes') { r.statusCode = 404; return r.end(); } if (!up) return q.socket.destroy(); got.push(JSON.parse(t)); r.end('{}'); }); }).listen(P + 5, '127.0.0.1');
+            const settings = async () => { await list(); await page.keyboard.press('ArrowLeft'); await sleep(150); await page.keyboard.press('ArrowLeft'); await sleep(150); await page.keyboard.press('Enter'); for (let i = 0; i < 12 && await text('d-title') !== 'Hlásenie chýb'; i++) { await page.keyboard.press('ArrowDown'); await sleep(120); } assert.equal(await text('d-title'), 'Hlásenie chýb'); };
+            const lines = () => got.flatMap(x => x.lines).join('\n'), digits = async () => (await text('d-tv')).replace(/\D/g, '');
+            await test('nothing is sent before it is switched on', async () => { await page.evaluate(() => setTimeout(() => { throw new Error('before'); })); await sleep(4000); await settings(); assert.equal(got.length, 0); assert.ok(!(await vis('d-tv'))); assert.match(await text('d-about'), /IP adresa/); assert.match(await text('rows'), /Hlásenie chýb/); assert.doesNotMatch(await text('rows'), /Denník/); });
+            await test('switched on: a number, and it says that it arrived', async () => { await page.keyboard.press('Enter'); await until(async () => /Odoslané/.test(await text('d-next')), 8000, 'sent'); assert.match(await digits(), /^\d{6}$/); assert.equal(got[0].tv, await digits()); assert.match(lines(), /reports switched on/); assert.doesNotMatch(lines(), /before/); await page.screenshot({ path: path.join(SHOT, '23-report.png') }); });
+            await test('a fault is told with the last keys, without the account', async () => { await page.evaluate(() => setTimeout(() => { throw new Error('bang divak@example.com'); })); await until(async () => /SCRIPT .*bang/.test(lines()), 8000, 'the fault'); assert.match(lines(), /before it: .*OK/); assert.doesNotMatch(JSON.stringify(got), /example\.com|heslo/); errors.length = 0; });
+            await test('a server that is down loses nothing, the picture goes on', async () => { up = false; await page.evaluate(() => setTimeout(() => { throw new Error('later'); })); await sleep(4000); assert.ok(await runs()); up = true; await until(async () => /later/.test(lines()), 40000, 'later'); errors.length = 0; });
+            await test('after a restart it goes on under the same number', async () => { const n = got[0].tv; await page.reload(); await plays(15000, 'start'); await until(async () => /app started/.test(lines()), 8000, 'started'); assert.ok(got.every(x => x.tv === n)); });
+            await test('switched off: nothing more, and another number next time', async () => { const n = got[0].tv; await settings(); await page.keyboard.press('Enter'); await sleep(2500); const c = got.length; await page.evaluate(() => setTimeout(() => { throw new Error('after'); })); await sleep(4000); assert.equal(got.length, c); assert.doesNotMatch(lines(), /after\b.*SCRIPT|SCRIPT .*after/); assert.ok(!(await vis('d-tv'))); await page.keyboard.press('Enter'); await sleep(300); assert.notEqual(await digits(), n); errors.length = 0; });
+            server.close();
         }
         if (PART === 'M') {
             // Breaks from the shared server; what is missing there is found at home.

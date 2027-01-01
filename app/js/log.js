@@ -1,5 +1,6 @@
 'use strict';
-// What happened in the app, for finding bugs. It goes only to the computer at home; an app built without one keeps nothing.
+// What happened in the app, for finding bugs. It goes to the computer at home. An app built without one keeps nothing,
+// until the viewer switches reports on; then it goes to the shared server.
 // Never in it: the account, what is typed at sign-in, addresses of streams.
 (function (root) {
     var KEEP = 200; // lines waiting while the line is down
@@ -82,6 +83,9 @@
             self.soon(30000);
         });
     };
+
+    // There is somebody to send it to after all.
+    Log.prototype.on = function () { this.off = this.none = false; };
 
     Log.prototype.step = function (what) {
         if (this.off) return;

@@ -1,8 +1,11 @@
 'use strict';
-// Reads where the commercial breaks are from the shared server (ads/collect.js finds them there for every TV).
+// The shared server. First: reads from it where the commercial breaks are (ads/collect.js finds them there for every TV).
 // One file holds all stations of a day, so the server never learns what is being watched.
 // It is a few kilobytes and Cloudflare hands out its own copy; only names like .js are kept there without further settings.
+// Second: a report of faults goes there (ads/notes.js), only from a TV whose owner has switched that on.
+var http = require('http');
 var url = require('url');
+var address = require('./phone').address;
 var Web = require('./web').Web;
 
 var FRESH = 5 * 60e3;
@@ -43,6 +46,43 @@ Shared.prototype.find = function (channel, start) {
         var fine = p[2].every(function (b) { return Array.isArray(b) && b[0] >= 0 && b[1] > b[0] && b[1] * 1000 <= p[1] - p[0] + 60e3; });
         if (!fine) return { known: false };
         return { known: true, ads: p[2].map(function (b) { return [p[0] + b[0] * 1000, p[0] + b[1] * 1000]; }), until: p[1], stop: p[1], more: false };
+    });
+};
+
+// What kind of a TV it is, as the TV itself says; for a report only.
+Shared.prototype.model = function () {
+    if (this.kind) return this.kind;
+    return this.kind = new Promise(function (resolve) {
+        var host = process.platform === 'linux' && address();
+        if (!host) return resolve('');
+        var req = http.get({ host: host, port: 8001, path: '/api/v2/', agent: false }, function (res) {
+            var text = '';
+            res.setEncoding('utf8');
+            res.on('data', function (d) {
+                text += d;
+                if (text.length > 20000) req.abort();
+            });
+            res.on('end', function () { resolve((/"modelName"\s*:\s*"([\w-]{3,20})"/.exec(text) || ['', ''])[1]); });
+        });
+        req.setTimeout(3000, function () { req.abort(); });
+        req.on('error', function () { resolve(''); });
+        setTimeout(resolve, 4000, '');
+    });
+};
+
+// tv: the number shown in the settings; without one nothing leaves the TV.
+Shared.prototype.note = function (tv, lines, version) {
+    var self = this;
+    if (!this.base || !/^\d{6}$/.test(tv)) return Promise.resolve({ off: true });
+    return this.model().then(function (model) {
+        var body = { v: 1, tv: String(tv), app: version, model: model, lines: lines.slice(0, 40).map(function (l) { return String(l).slice(0, 300); }) };
+        return self.web.once(self.base + '/notes', JSON.stringify(body), 'application/json', 8000);
+    }).then(function (r) {
+        // Refused for what it is: sending it again would not help.
+        if (r.status === 200 || r.status === 400 || r.status === 413) return {};
+        var e = new Error('reports: ' + r.status);
+        e.code = 'NET';
+        throw e;
     });
 };
 
