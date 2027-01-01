@@ -2,7 +2,8 @@
 
 from __future__ import annotations
 
-from homeassistant.helpers.device_registry import DeviceInfo
+from homeassistant.const import CONF_MAC
+from homeassistant.helpers.device_registry import CONNECTION_NETWORK_MAC, DeviceInfo
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
 from .const import DOMAIN
@@ -21,6 +22,8 @@ class MojaTvEntity(CoordinatorEntity[MojaTvCoordinator]):
         self._attr_unique_id = f"{tv}_{key}"
         self._attr_translation_key = key
         self._attr_device_info = DeviceInfo(identifiers={(DOMAIN, tv)}, name=coordinator.config_entry.title, manufacturer="PeterLinuxOSS", model="Moja TV")
+        if mac := coordinator.config_entry.data.get(CONF_MAC):
+            self._attr_device_info["connections"] = {(CONNECTION_NETWORK_MAC, mac)}
 
     @property
     def state_now(self) -> dict:

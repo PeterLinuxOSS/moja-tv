@@ -30,7 +30,7 @@ function loop(mine) {
 }
 function open() { loop(++run); }
 function close() { run++; r.stop(); }
-require('http').createServer(function (q, a) { did.push(['opened', q.url]); a.end('true'); if (q.method === 'POST') setTimeout(open, 200); }).listen(8001, '127.0.0.1');
+require('http').createServer(function (q, a) { if (q.method === 'GET') return a.end(JSON.stringify({ device: { wifiMac: 'D4:9D:C0:00:00:01' } })); did.push(['opened', q.url]); a.end('true'); if (q.method === 'POST') setTimeout(open, 200); }).listen(8001, '127.0.0.1');
 var rest = '';
 process.stdin.on('data', function (d) {
     rest += d;

@@ -9,9 +9,10 @@ from datetime import datetime
 from typing import Any
 
 from homeassistant.config_entries import ConfigEntry
-from homeassistant.const import CONF_HOST
+from homeassistant.const import CONF_HOST, CONF_MAC
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import HomeAssistantError
+from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.helpers.storage import Store
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator
@@ -73,12 +74,25 @@ class MojaTvCoordinator(DataUpdateCoordinator[MojaTvData]):
         self.channels = Channels()
         self._store: Store[dict[str, Any]] = Store(hass, 1, f"{DOMAIN}.{entry.entry_id}")
         self._look = asyncio.Event()
+        self._ask_mac = 0.0
 
     async def async_start(self) -> None:
         """Begin listening; the app does not have to be open."""
         if kept := await self._store.async_load():
             self.channels = Channels.read(kept["version"], kept["channels"])
         self.config_entry.async_create_background_task(self.hass, self._listen(), "moja_tv")
+
+    async def _link(self) -> None:
+        """Learn the network address once, so that Home Assistant links us with the television's other integrations."""
+        entry = self.config_entry
+        registry = dr.async_get(self.hass)
+        devices = dr.async_entries_for_config_entry(registry, entry.entry_id)
+        if CONF_MAC in entry.data or not devices or self.hass.loop.time() < self._ask_mac:
+            return
+        self._ask_mac = self.hass.loop.time() + 600
+        if mac := await self.client.mac():
+            registry.async_update_device(devices[0].id, merge_connections={(dr.CONNECTION_NETWORK_MAC, mac)})
+            self.hass.config_entries.async_update_entry(entry, data={**entry.data, CONF_MAC: mac})
 
     async def _listen(self) -> None:
         rev = -1
@@ -95,6 +109,7 @@ class MojaTvCoordinator(DataUpdateCoordinator[MojaTvData]):
                 if s and s.get("at"):
                     at = int(s["at"]) + (int(r.get("age", 0)) if s.get("state") == "playing" else 0)
                 self.async_set_updated_data(MojaTvData(s, at, dt_util.utcnow()))
+                await self._link()
             except MojaTvAuthError:
                 self._gone()
                 self.config_entry.async_start_reauth(self.hass)

@@ -120,6 +120,29 @@ async def test_player(hass, tv, entry):
     assert [c.media_content_id for c in b.children] == ["1", "2", "3", "4"]
 
 
+async def test_linked_with_the_television(hass, tv):
+    from homeassistant.helpers import device_registry as dr
+    from pytest_homeassistant_custom_component.common import MockConfigEntry
+
+    registry, mac = dr.async_get(hass), (dr.CONNECTION_NETWORK_MAC, "d4:9d:c0:00:00:01")
+    other = MockConfigEntry(domain="samsungtv")
+    other.add_to_hass(hass)
+    theirs = registry.async_get_or_create(config_entry_id=other.entry_id, identifiers={("samsungtv", "x")}, connections={mac}, name="TV")
+    code = (await tv.tell(code=1))["code"]
+    f = await begin(hass)
+    f = await hass.config_entries.flow.async_configure(f["flow_id"], {"host": "127.0.0.1", "code": code})
+    e = f["result"]
+    ours = lambda: next(iter(dr.async_entries_for_config_entry(registry, e.entry_id)), None)
+    await until(lambda: hass.states.get(PLAYER))
+    await tv.tell(set={"height": 720})
+    await until(lambda: ours() and mac in ours().connections)
+    assert e.data["mac"] == mac[1]
+    assert registry.async_get(theirs.id).name == "TV" and hass.states.get(PLAYER)
+    await hass.config_entries.async_reload(e.entry_id)
+    await hass.async_block_till_done()
+    assert mac in ours().connections and ours().name == "Moja TV" and ours().id != theirs.id
+
+
 async def test_closed_and_opened(hass, tv, entry):
     await call(hass, "turn_off")
     await until(lambda: hass.states.get(PLAYER).state == "off", 3)

@@ -175,6 +175,16 @@ class MojaTvClient:
         if not r.get("ok"):
             raise MojaTvRefused(str(r.get("message", "")))
 
+    async def mac(self) -> str | None:
+        """The network address of the television, as it says itself; other integrations know it by the same one."""
+        try:
+            async with self._session.get(f"http://{self.host}:{TV_PORT}/api/v2/", timeout=QUICK, allow_redirects=False) as r:
+                mac = _read((await r.content.read(20000)).decode()).get("device", {}).get("wifiMac")
+        except (aiohttp.ClientError, TimeoutError, UnicodeDecodeError, AttributeError, MojaTvError):
+            return None
+        mac = str(mac).lower()
+        return mac if re.fullmatch(r"([0-9a-f]{2}:){5}[0-9a-f]{2}", mac) and mac != "00:00:00:00:00:00" else None
+
     async def open_app(self, app_id: str) -> None:
         """Ask the television to open the app."""
         try:
