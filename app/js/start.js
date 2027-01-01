@@ -2,7 +2,7 @@
 // The first thing that runs: opens the app from the package, or the newer one that update.js has kept.
 // This file cannot be updated without installing, so it does only what it must.
 (function () {
-    var PACKAGE = '1.9.1';
+    var PACKAGE = '1.9.2';
     var NAME = 'Moja TV'; // a build may have a name of its own
 
     function newer(a, b) {

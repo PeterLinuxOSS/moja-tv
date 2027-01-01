@@ -103,6 +103,7 @@
         this.paused = false;
         this.archive = null;
         this.next = null;
+        this.over = null;
         this.gathering = null;
         this.player.close();
         if (this.session) {
@@ -158,7 +159,7 @@
     };
 
     Keeper.prototype.progress = function () {
-        if (!this.channel || this.paused || !this.session) return;
+        if (!this.channel || this.paused || !this.session || this.over) return;
         var self = this;
         if (!this.playing) {
             this.playing = true;
@@ -304,6 +305,7 @@
     };
 
     Keeper.prototype.ended = function () {
+        if (this.over) return; // the old picture, still there while the next recording is asked for
         if (!this.archive) return this.problem('ended');
         // The list of a programme still on air ends where it was at opening. This close behind the broadcast
         // it would have to be opened again every half a minute: better to go on live.
@@ -361,12 +363,41 @@
         if (!this.session || !this.playing && !this.paused || beyond) return this.goOn(to.at);
         var self = this;
         this.at = to.at;
+        this.over = null;
         this.cancel(this.timers.release);
         this.paused = false;
         this.playing = false;
         this.waiting = { what: 'jump', from: this.now() };
         this.timer('watch', function () { self.problem('start'); }, this.player.patient ? PATIENCE : START_LIMIT);
-        this.player.seek(to.at - this.archive.start);
+        var when = this.archive.stop <= this.now() && this.crossAt(this.channel, this.archive);
+        if (when && to.at >= when) this.seekOver(to.at);
+        else this.player.seek(to.at - this.archive.start);
+    };
+
+    // Past the moment for the next recording: a jump in this one would be followed by another wait a few seconds later.
+    Keeper.prototype.seekOver = function (at) {
+        var self = this;
+        var run = this.run;
+        var over = this.over = {};
+        // none: there is no next one, so do not look for it again a moment later.
+        function here(none) {
+            self.over = null;
+            if (none) self.next = {};
+            self.player.seek(at - self.archive.start);
+        }
+        this.api('archive', { channel: this.channel.id, at: at + 1000, all: this.any || this.now() < this.anyUntil, aside: true }).then(function (s) {
+            var ours = run === self.run && self.over === over;
+            if (ours && s.start > self.archive.start && at >= s.start && at < s.stop - 60000) {
+                self.over = null;
+                self.cross(s);
+                self.waiting.what = 'jump into the next recording';
+                return;
+            }
+            self.api('expire', { id: s.id }).catch(function () {});
+            if (ours) here(s.start <= self.archive.start);
+        }, function () {
+            if (run === self.run && self.over === over) here(true);
+        });
     };
 
     Keeper.prototype.pause = function () {

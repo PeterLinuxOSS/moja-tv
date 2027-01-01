@@ -66,8 +66,8 @@ Pre skúsených, cez Tizen Studio:
 4. Nainštalovať:
 
 ```
-tizen package -t wgt -s <profil> -- MojaTV-1.9.1.wgt
-tizen install -n MojaTV-1.9.1.wgt -t <televízor>
+tizen package -t wgt -s <profil> -- MojaTV-1.9.2.wgt
+tizen install -n MojaTV-1.9.2.wgt -t <televízor>
 ```
 
 Skúšané na jedinom televízore: Samsung Q90R (2019), Tizen 5.0.
