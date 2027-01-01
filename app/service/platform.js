@@ -262,9 +262,10 @@ Platform.prototype.archive = function (channelId, at, aside) {
         return {
             id: s.id, url: s.playbackUrl, end: s.end, now: Date.now(),
             start: s.recordingStart || rec.startTime, stop: s.recordingEnd || rec.stopTime,
-            // Some stations do not allow skipping forward past what was watched already.
             place: s.bookmark > 0 ? s.bookmark : 0,
-            skip: s.skipForwardAllowed !== false, grace: s.skipForwardGracePeriodSeconds || 0,
+            // The server still sends skipForwardAllowed: false for new recordings of some stations.
+            // TeatrO allowed this app to skip there as well, as in its own TV app (January 2027).
+            skip: true, grace: s.skipForwardGracePeriodSeconds || 0,
             free: s.skipForwardAgeLimitHours || 0, pause: s.maxPauseDuration || 0
         };
     });

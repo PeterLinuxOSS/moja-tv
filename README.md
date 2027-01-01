@@ -31,8 +31,7 @@ the code shown on the TV. The two talk directly over the home network.
 | Home Assistant | televízor ako prehrávač: kanál, pauza, archív, reklamy (voliteľné) |
 | Reklamy v archíve | pásma na časovej osi a tlačidlo na pretočenie; zo spoločného servera, alebo ich nájde sám televízor |
 
-Pri staniciach, ktoré nedovoľujú pretáčať dopredu, platí ich obmedzenie aj tu.
-Výnimkou je pretočenie celej reklamy.
+Pretáčať sa dá dopredu aj dozadu na všetkých staniciach, aj v nových nahrávkach.
 
 ## Prihlásenie
 
@@ -71,8 +70,8 @@ Pre skúsených, cez Tizen Studio:
 4. Nainštalovať:
 
 ```
-tizen package -t wgt -s <profil> -- MojaTV-1.9.6.wgt
-tizen install -n MojaTV-1.9.6.wgt -t <televízor>
+tizen package -t wgt -s <profil> -- MojaTV-1.9.7.wgt
+tizen install -n MojaTV-1.9.7.wgt -t <televízor>
 ```
 
 Skúšané na jedinom televízore: Samsung Q90R (2019), Tizen 5.0.
@@ -98,7 +97,7 @@ Home Assistant hovorí priamo s televízorom v domácej sieti, nič ďalšie net
 | Reklama | zapnuté, kým v archíve ide reklama; naživo sa to nevie |
 | Obraz | výška obrazu |
 
-Vypnutá appka sa pri zapnutí alebo pri výbere kanála sama otvorí. Platia tie isté obmedzenia pretáčania ako pri ovládači.
+Vypnutá appka sa pri zapnutí alebo pri výbere kanála sama otvorí.
 
 Spojenie je na začiatku **vypnuté**. Kód platí, kým je na obrazovke, a ešte päť minút potom. Po piatich zlých pokusoch sa zmení.
 Každý príkaz je podpísaný kľúčom, ktorý po sieti nikdy nejde. To, čo sa práve pozerá, šifrované nie je.
