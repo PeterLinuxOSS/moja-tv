@@ -2,7 +2,8 @@
 // The shared server. First: reads from it where the commercial breaks are (ads/collect.js finds them there for every TV).
 // One file holds all stations of a day, so the server never learns what is being watched.
 // It is a few kilobytes and Cloudflare hands out its own copy; only names like .js are kept there without further settings.
-// Second: a report of faults goes there (ads/notes.js), only from a TV whose owner has switched that on.
+// Second: once a day that the app works, and a report of faults, go there (ads/notes.js), only from a TV whose owner
+// has been told and has left that on.
 var http = require('http');
 var url = require('url');
 var address = require('./phone').address;
@@ -71,11 +72,13 @@ Shared.prototype.model = function () {
 };
 
 // tv: the number shown in the settings; without one nothing leaves the TV.
+// No lines: only that the app works here.
 Shared.prototype.note = function (tv, lines, version) {
     var self = this;
     if (!this.base || !/^\d{6}$/.test(tv)) return Promise.resolve({ off: true });
     return this.model().then(function (model) {
         var body = { v: 1, tv: String(tv), app: version, model: model, lines: lines.slice(0, 40).map(function (l) { return String(l).slice(0, 300); }) };
+        if (!lines.length) body.hello = true;
         return self.web.once(self.base + '/notes', JSON.stringify(body), 'application/json', 8000);
     }).then(function (r) {
         // Refused for what it is: sending it again would not help.

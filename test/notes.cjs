@@ -17,6 +17,17 @@ let bad = 0; const test = async (name, f) => { try { await f(); console.log('OK 
     await test('one TV cannot fill the disk, others still get through', async () => { for (let i = 0; i < 40; i++) assert.equal(await post(good('482193', ['x '.repeat(140)])), 200); assert.ok(read('482193').length <= 3000); await post(good('482194')); assert.equal(read('482194').split('\n').length, 3); });
     await test('only so many TVs a day', async () => { await post(good('100001')); await post(good('100002')); assert.ok(read('100001') && !read('100002')); });
     await test('a name for a TV, in the list and only there', () => { n.call('482194', 'Jano, chata\u001b'); assert.match(n.list().join('\n'), /482194 {2}Jano, chata {2}2027-01-01 {2}1\.9\.0 QE65Q90R/); assert.match(n.one('482194'), /^--- 2027-01-01\n/); n.call('482194', '-'); assert.match(n.list().join('\n'), /482194 {2}\(no name\)/); });
+    await test('a sign of life: in the list without a line, until two weeks later; made-up TVs cannot fill it', () => {
+        const d2 = path.join(dir, 'hello'); let t = Date.UTC(2027, 0, 1, 12); const m = new Notes({ dir: d2, now: () => t, tvs: 3 });
+        const hello = (tv, o = {}, ip = '198.51.100.9') => m.add(JSON.stringify({ v: 1, tv, app: '1.9.8', model: 'UE55TU7092', lines: [], hello: true, ...o }), ip), file = x => fs.existsSync(path.join(d2, '2027-01-01', x + '.txt'));
+        assert.equal(hello('700001'), 200); assert.equal(hello('700001'), 200); assert.ok(!file('700001'));
+        assert.deepEqual(m.seen()['700001'], { at: t, app: '1.9.8', model: 'UE55TU7092', ip: '198.51.100.9', days: ['2027-01-01'] });
+        assert.match(m.list().join('\n'), /^700001 {2}\(no name\) {2}2027-01-01 {2}1\.9\.8 UE55TU7092 198\.51\.100\.9 {2}lines 0, faults 0$/);
+        for (const o of [{ hello: 1 }, { hello: undefined }, { tv: '__prot' }, { tv: 700001 }]) assert.equal(hello('700002', o), 400);
+        for (let i = 0; i < 30; i++) hello(String(800000 + i)); assert.equal(Object.keys(m.seen()).length, 3);
+        t += 13 * 86400e3; assert.equal(hello('700001', { app: '1.9.9' }), 200); assert.deepEqual([m.seen()['700001'].app, m.seen()['700001'].days], ['1.9.9', ['2027-01-01', '2027-01-14']]);
+        t += 86400e3; hello('700005'); assert.deepEqual(Object.keys(m.seen()).sort(), ['700001', '700005']); assert.deepEqual(m.seen()['700001'].days, ['2027-01-14']);
+    });
     await test('after two weeks it is gone', async () => { now += 13 * 86400e3; await post(good('100003')); assert.ok(fs.existsSync(path.join(dir, '2027-01-01'))); now += 86400e3; await post(good('100003')); assert.ok(!fs.existsSync(path.join(dir, '2027-01-01'))); assert.ok(read('100003')); });
     const a = new Shared({ base: at, insecure: true });
     await test('the app: without a number nothing is sent', async () => { let asked = 0; s.on('request', () => asked++); for (const x of [undefined, '', '12345', '48219x']) assert.deepEqual(await a.note(x, ['x'], '1.9.0'), { off: true }); assert.equal(asked, 0); assert.deepEqual(await new Shared({}).note('482193', ['x'], '1'), { off: true }); });

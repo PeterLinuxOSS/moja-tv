@@ -132,6 +132,8 @@
         return this.trail.map(function (s) { return s.what + (s.times > 1 ? ' x' + s.times : '') + ' ' + Math.round((now - s.at) / 1000) + 's'; }).join(', ');
     };
 
+    Log.fault = function (line) { return FAULT.test(line); };
+
     root.Log = Log;
     if (typeof module !== 'undefined') module.exports = Log;
 })(typeof window === 'undefined' ? {} : window);

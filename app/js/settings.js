@@ -9,8 +9,8 @@
         { id: 'idle', name: 'Vypnúť, keď nikto nepozerá', values: [[0, 'Nikdy'], [2, '2 h'], [4, '4 h'], [8, '8 h']], about: 'Ak tak dlho nestlačíš žiadne tlačidlo, appka sa spýta, či ešte pozeráš. Bez odpovede prehrávanie zastaví.' },
         { id: 'remote', name: 'Home Assistant', values: [[false, 'Vypnutý'], [true, 'Zapnutý']], about: 'Televízor sa dá ovládať z Home Assistanta v domácej sieti: kanál, pauza, reklamy. Zapni to a pridaj v ňom integráciu Moja TV.' },
         { id: 'update', name: 'Automatická aktualizácia', values: [[true, 'Zapnutá'], [false, 'Vypnutá']], about: 'Novú verziu si appka stiahne sama a zapne ju pri ďalšom otvorení. Pri pozeraní ťa nevyruší.' },
-        { id: 'log', name: 'Denník na hľadanie chýb', values: [[true, 'Zapnutý'], [false, 'Vypnutý']], about: 'Výpadky, chyby a posledné tlačidlá sa posielajú iba na počítač doma. Heslo ani e-mail v ňom nie sú.' },
-        { id: 'report', name: 'Hlásenie chýb', values: [[true, 'Zapnuté'], [false, 'Vypnuté']], about: 'Keď sa niečo pokazí, autor appky dostane chybu, názov stanice, posledné tlačidlá, typ televízora a IP adresu. E-mail ani heslo nie. Po dvoch týždňoch sa to zmaže.' }
+        { id: 'log', name: 'Denník na hľadanie chýb', values: [[true, 'Zapnutý'], [false, 'Vypnutý']], about: 'Výpadky, chyby a posledné tlačidlá sa posielajú na počítač doma. Chyby, verzia, typ televízora a IP adresa aj do prehľadu televízorov. Heslo ani e-mail nie.' },
+        { id: 'report', name: 'Hlásenie chýb', values: [[true, 'Zapnuté'], [false, 'Vypnuté']], about: 'Raz za deň pošle autorovi verziu, typ televízora a IP adresu. Pri chybe aj chybu, názov stanice a posledné tlačidlá. E-mail ani heslo nie. Po dvoch týždňoch sa to zmaže.' }
     ];
 
     window.createSettings = function (load, save) {

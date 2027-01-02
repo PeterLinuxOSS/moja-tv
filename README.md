@@ -70,8 +70,8 @@ Pre skúsených, cez Tizen Studio:
 4. Nainštalovať:
 
 ```
-tizen package -t wgt -s <profil> -- MojaTV-1.9.7.wgt
-tizen install -n MojaTV-1.9.7.wgt -t <televízor>
+tizen package -t wgt -s <profil> -- MojaTV-1.9.8.wgt
+tizen install -n MojaTV-1.9.8.wgt -t <televízor>
 ```
 
 Skúšané na jedinom televízore: Samsung Q90R (2019), Tizen 5.0.
@@ -172,15 +172,19 @@ Je rýchlejší a okrem zvuku vidí aj obraz (vekovú značku). Prepína sa v **
 Služba nemá prihlásenie: patrí **iba do domácej siete**, nie na internet.
 Appka jej posiela adresu nahrávky a denník: kanál, výpadky, chyby, rýchlosť a posledné stlačené tlačidlá.
 Heslo, e-mail ani adresy streamov v denníku nie sú. Číta sa cez `journalctl -u moja-tv-ads | grep note:`.
-Bez počítača doma idú na spoločný server (`ads/notes.js`) iba **chyby**, pod náhodným šesťmiestnym číslom: chyba a pár
-riadkov pred ňou, názov stanice, posledné tlačidlá, verzia, typ televízora a IP adresa. Po 14 dňoch sa zmažú.
+Na spoločný server (`ads/notes.js`) idú pod náhodným šesťmiestnym číslom dve veci:
+
+- **raz za deň**, že appka funguje: verzia, typ televízora a IP adresa
+- **chyby**: chyba a pár riadkov pred ňou, názov stanice a posledné tlačidlá
+
+Po 14 dňoch sa zmažú. Autor ich vidí na stránke `ads/view.js`, tá je iba za prihlásením.
 Appka to pri prvom spustení povie, dovtedy neposiela nič. Vypne sa tam alebo v **Nastavenia → Hlásenie chýb**.
 
 ## Súkromie
 
 - Heslo ostáva v úložisku appky na TV, ak divák nechá zapnuté zapamätanie. Nie je šifrované.
 - Appka hovorí iba so servermi televízie, so spoločným serverom s časmi reklám, s počítačom doma, ak je nastavený, a s Home Assistantom, ak ho divák zapne a spojí.
-- Spoločný server sa nedozvie, čo sa pozerá: appka si berie celý deň všetkých staníc naraz. Účet sa mu neposiela a prístupy sa nezapisujú.
+- Spoločný server sa nedozvie, čo sa pozerá: appka si berie celý deň všetkých staníc naraz. Účet sa mu neposiela a prístupy k časom sa nezapisujú. Názov stanice dostane iba pri hlásení chyby, a to sa dá vypnúť.
 - Home Assistant sa dozvie kanál, program a stav prehrávania. E-mail ani heslo nie.
 
 ## Vývoj

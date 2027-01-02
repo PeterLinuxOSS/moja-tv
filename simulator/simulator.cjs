@@ -76,6 +76,7 @@ http.get(url, r => { r.resume(); open(() => process.exit()); }).on('error', asyn
         const host = await address();
         options = require('../app/service/main.js').defaults();
         options.phone = host && { port: 8392, host };
+        options.author = false; // no TV, so it is not among the TVs
     }
     dev(PORT, options, front);
     console.log(url);

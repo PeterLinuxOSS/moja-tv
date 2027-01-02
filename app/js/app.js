@@ -69,7 +69,7 @@
             save('places', list.slice(-100));
         }
     };
-    var log = new Log({ send: function (lines) { return api('note', { lines: lines, tv: reporting() ? load('tv', '') : undefined }).then(function (r) {
+    var log = new Log({ send: function (lines) { return api('note', { lines: lines, tv: reporting() || about.helper && lines.some(Log.fault) ? load('tv', '') : undefined }).then(function (r) {
         // The settings say that it has arrived.
         if (reporting() && shown('menu') && page === 'settings') setTimeout(draw, 100);
         return r;
@@ -81,30 +81,41 @@
 
     // ---- reports of faults: on, but nothing leaves the TV before the viewer has been told
 
+    var TOLD = 2; // what was said has changed: who agreed to less is told once more before more is sent
+
     function reporting() { return settings.report && !about.helper && about.shared; }
     function startLog() {
         log.quiet = about.helper ? !settings.log : !reporting();
         log.faults = !about.helper;
         log.wait = log.faults && !load('told', false);
         if (log.quiet) return log.drop();
-        if (!reporting()) return log.on();
+        if (!about.shared) return log.on();
         // Without a name: six random digits, new ones each time it is switched on.
         if (!/^\d{6}$/.test(load('tv', ''))) save('tv', String(100000 + crypto.getRandomValues(new Uint32Array(1))[0] % 900000));
         log.on();
     }
 
+    // Once a day: the app works here. So the author sees the TVs on which nothing goes wrong, too.
+    function hello() {
+        var today = new Date().toISOString().slice(0, 10);
+        if (!about.shared || log.quiet || !about.helper && load('told', 0) !== TOLD || !playing || load('hello', '') === today) return;
+        api('note', { hello: true, tv: load('tv', '') }).then(function (r) { if (!r.off) save('hello', today); }, function () {});
+    }
+    setInterval(hello, 60000);
+
     // Said once, over the picture or over what has failed.
     function tell() {
-        if (!reporting() || load('told', false)) return;
+        if (!reporting() || load('told', 0) === TOLD) return;
         if (shown('leave') || shown('menu') || shown('signin') || document.hidden) return setTimeout(tell, 2000);
-        question('Appka hlási chyby autorovi', 'Vypnúť', 'V poriadku', function () {
-            save('told', true);
+        question('Appka sa hlási autorovi', 'Vypnúť', 'V poriadku', function () {
+            save('told', TOLD);
             settings.next('report');
             changed('report');
         }, function () {
-            save('told', true);
+            save('told', TOLD);
             startLog();
-        }, 1, 'Keď sa niečo pokazí, pošle sa chyba, názov stanice, posledné tlačidlá, typ televízora a IP adresa. E-mail ani heslo nie. Po dvoch týždňoch sa to zmaže. Vypneš to aj neskôr v Nastaveniach.');
+            hello();
+        }, 1, 'Raz za deň pošle, že funguje: verziu, typ televízora a IP adresu. Keď sa niečo pokazí, aj chybu, názov stanice a posledné tlačidlá. E-mail ani heslo nie. Po dvoch týždňoch sa to zmaže. Vypneš to aj neskôr v Nastaveniach.');
     }
 
     // The player does not always know; the list of the stream does.
@@ -384,9 +395,26 @@
         groups[1].list = channels.filter(function (c) { return favourites.indexOf(c.id) >= 0; });
     }
 
+    // No answer for a while: ask once more beside it, the first answer counts. One lost packet must not cost the whole wait.
+    function eager(name, ms) {
+        return new Promise(function (resolve, reject) {
+            var open = 1;
+            function ask() { guarded(name).then(function (r) { clearTimeout(second); resolve(r); }, function (e) {
+                clearTimeout(second);
+                if (!--open) reject(e);
+            }); }
+            var second = setTimeout(function () {
+                open++;
+                ask();
+            }, ms);
+            ask();
+        });
+    }
+
+    var tries = 0;
     function begin() {
         notice('Načítavam kanály…');
-        return guarded('channels').then(function (r) {
+        return eager('channels', 4000).then(function (r) {
             channels = r.channels.sort(function (a, b) { return a.number - b.number; });
             byId = {};
             channels.forEach(function (c) { byId[c.id] = c; });
@@ -397,7 +425,7 @@
             if (e.code === 'BADLOGIN' || e.code === 'SIGNEDOUT') return signIn(e.code === 'BADLOGIN' ? 'Nesprávny e-mail alebo heslo.' : '');
             if (e.code) update.fine(); // an answer or no internet, not a mistake of ours
             notice('Kanály sa nepodarilo načítať', (WHY[e.code] || e.message) + ' Skúšam znova.');
-            setTimeout(begin, 5000);
+            setTimeout(begin, tries++ ? 5000 : 1500);
         });
     }
 
@@ -1207,7 +1235,7 @@
             $('d-about').textContent = x.about;
             show('d-tv', true);
             $('d-tv').querySelector('b').textContent = load('tv', '').replace(/^(...)/, '$1 ');
-            $('d-next').textContent = log.fine ? '✓ Odoslané' : log.due() ? 'Odosielam…' : 'Zatiaľ nebolo čo poslať.';
+            $('d-next').textContent = log.fine ? '✓ Odoslané' : log.due() ? 'Odosielam…' : load('hello', '') ? '✓ Ohlásené, zatiaľ bez chyby.' : 'Zatiaľ nebolo čo poslať.';
         }
         hints('keys', x ? [['OK', x.id === 'out' ? 'odhlásiť' : 'zmeniť'], ['▲ ▼', 'vybrať'], ['◀', 'naspäť']] :
             (page === 'settings' ? [['OK', 'otvoriť nastavenia']] : []).concat([['▲ ▼', 'vybrať'], ['◀', 'skupiny'], ['Späť', 'ukončiť appku']]));
@@ -1236,7 +1264,8 @@
         log.step('set ' + id + ' ' + settings[id]);
         if (id === 'report') {
             localStorage.removeItem('tv');
-            save('told', true); // it is written beside the switch
+            localStorage.removeItem('hello');
+            save('told', TOLD); // it is written beside the switch
         }
         if (id === 'log' || id === 'report') startLog();
         if (id === 'report' && settings.report) log.write('reports switched on, ' + ((/Tizen [\d.]+/.exec(navigator.userAgent) || ['computer'])[0]));

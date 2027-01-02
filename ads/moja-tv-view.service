@@ -1,0 +1,36 @@
+[Unit]
+Description=Moja TV: page for the author, with the TVs and their faults
+After=network-online.target moja-tv-notes.service
+Wants=network-online.target
+
+[Service]
+ExecStart=/usr/bin/node /opt/moja-tv-notes/view.js
+Environment=VIEW_PORT=8120 NOTES_DIR=/var/lib/moja-tv-notes VERSION_URL=https://peterlinuxoss.github.io/moja-tv/update/version.txt
+EnvironmentFile=-/etc/moja-tv-view/access.env
+# the same user as moja-tv-notes.service, which writes what is read here
+DynamicUser=yes
+User=moja-tv-notes
+StateDirectory=moja-tv-notes
+StateDirectoryMode=0700
+UMask=0077
+PrivateTmp=yes
+ProtectSystem=strict
+ProtectHome=yes
+NoNewPrivileges=yes
+CapabilityBoundingSet=
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+RestrictNamespaces=yes
+LockPersonality=yes
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+MemoryMax=150M
+TasksMax=32
+Restart=always
+RestartSec=10
+
+[Install]
+WantedBy=multi-user.target

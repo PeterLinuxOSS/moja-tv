@@ -14,7 +14,7 @@ var Phone = require('./phone').Phone;
 var Remote = require('./remote').Remote;
 
 var PORT = 8391;
-var VERSION = '1.9.7';
+var VERSION = '1.9.8';
 var SHARED = 'https://mojatv.gameboosting.top'; // times of commercial breaks for every TV, see ads/collect.js
 var server = null;
 var others = []; // what else listens
@@ -127,7 +127,11 @@ function start(options, update) {
         why: function () { return { text: lists.trouble && Date.now() - lists.trouble.at < 90000 ? lists.trouble.text : '' }; },
         note: function (b) {
             var lines = [].concat(b.lines || []);
-            return options.ads ? ads.note(lines) : shared.note(b.tv, lines, VERSION);
+            var author = options.author !== false && (b.hello || lines.length);
+            if (!options.ads || b.hello) return author ? shared.note(b.tv, b.hello ? [] : lines, VERSION) : { off: true };
+            // The computer at home gets everything, the author's list of TVs the faults.
+            if (author && b.tv) shared.note(b.tv, lines, VERSION).catch(function () {});
+            return ads.note(lines);
         },
         extend: function (b) { return platform.extend(String(b.id), Number(b.ms)); },
         expire: function (b) { return platform.expire(String(b.id), typeof b.place === 'number' ? Math.round(b.place) : -1); }
